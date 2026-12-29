@@ -50,6 +50,17 @@ namespace Phoebe
                 elbow.Pose(0,b.x-440,b.y-700,width,width);
                 lower.Pose(angle2,b.x-440,b.y-700,width,length2*.01f);
             }
+#if UNITY_EDITOR
+            internal void VerifyVertical(Transform floor,float x)
+            {
+                var top=floor.InverseTransformPoint(shoulder.t.position);
+                var bend=floor.InverseTransformPoint(elbow.t.position);
+                var wrist=floor.InverseTransformPoint(lower.t.TransformPoint(0,-100,0));
+                if(Abs(top.x-x)>.1f||Abs(bend.x-x)>.1f||Abs(wrist.x-x)>.1f||
+                   top.y<=bend.y||bend.y<=wrist.y)
+                    throw new System.Exception($"Bent supporting sleeve: {top}, {bend}, {wrist}");
+            }
+#endif
         }
 
         sealed class Arm
@@ -133,6 +144,16 @@ namespace Phoebe
             internal bool Active=>root.t.gameObject.activeSelf;
             internal Vector2 Position {get;private set;}
             float elbowAngle;
+            internal void VerifySupport(float x,bool grounded)
+            {
+                var floor=rig.front.t;
+                var center=floor.InverseTransformPoint(grasp.t.position);
+                var bottom=floor.InverseTransformPoint(grasp.t.TransformPoint(0,-46.56f,0));
+                border.VerifyVertical(floor,x);
+                if(!Active||!grasp.t.gameObject.activeInHierarchy||Abs(center.x-x)>.1f||Abs(bottom.x-x)>.1f||
+                   bottom.y<-.1f||grounded&&Abs(bottom.y)>.1f)
+                    throw new System.Exception($"Support fist at {center}, knuckles at {bottom}");
+            }
             internal void VerifyBookGrip(Bone book)
             {
                 if(!Active||!bookMitt.t.gameObject.activeInHierarchy||rest.t.gameObject.activeSelf||

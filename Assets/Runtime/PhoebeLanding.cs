@@ -6,6 +6,10 @@ namespace Phoebe
     internal sealed partial class PhoebeRig
     {
         static bool HeroPose(Act a)=>a==Act.HeroDive||a==Act.HeroLand;
+        const float SupportOffset=85f;
+        const float FistScale=1.12f;
+        // The knuckle outline in piece-grasp ends 46.56 units below the glove pivot.
+        const float PlantedY=1080-46.56f*FistScale;
 
         Bone landing, knee, strideBoot, focus, shock, glint;
         Bone[] streaks;
@@ -64,7 +68,7 @@ namespace Phoebe
             float unfold=dive?1-EaseBetween(p,.72f,1):EaseBetween(t,1.04f,1.41f);
             // Roll up around the tip of the back shoe, keeping the toe on the floor.
             float roll=61*unfold;
-            knee.Pose(roll,64*unfold,-37*airborne-164*Sin(roll*Deg2Rad));
+            knee.Pose(roll,Lerp(-50,64,unfold),-37*airborne-164*Sin(roll*Deg2Rad));
             strideBoot.Pose(0,-115*unfold,-37*airborne);
             float spread=dive?ready:1-EaseBetween(t,1.36f,1.62f);
             // Meet the folded boot at the same ankle on the animation change.
@@ -90,18 +94,26 @@ namespace Phoebe
                 var shoulder=new Vector2(446+side*122,696);
                 var elbow=shoulder+new Vector2(side*Sin(a),Cos(a))*Lerp(178,130,sweep);
                 var palm=elbow+new Vector2(side*Sin(b),Cos(b))*Lerp(158,135,sweep);
-                // Solve in the coat frame to cancel the moving shoulder transform.
-                var pole=CoatPoint(front,440+side*(plant?52:222),plant?905:754);
-                var goal=CoatPoint(front,440+side*(plant?31:352),plant?1030:679-21*liftHead);
-                Vector2? seam=null;
                 if(plant)
                 {
-                    var joint=CoatPoint(front,440+side*142,748+40*crouch);
-                    seam=Vector2.Lerp(shoulder,joint,brace);
+                    // The coat tips during impact. Build a vertical load line in
+                    // floor coordinates and derive the elbow from its endpoints.
+                    float x=440+side*SupportOffset;
+                    float contact=dive?EaseBetween(p,.59f,.97f):1-EaseBetween(t,1.12f,1.48f);
+                    float release=dive?0:EaseBetween(t,.98f,1.28f);
+                    var joint=CoatPoint(front,x,748+40*crouch);
+                    var fist=CoatPoint(front,x,PlantedY-55*release);
+                    var middle=Vector2.Lerp(joint,fist,.48f);
+                    // Lift vertically before swinging back to her side.
+                    arm.Reach(Vector2.Lerp(palm,fist,contact),Vector2.Lerp(elbow,middle,contact),
+                        dive?1:1-EaseBetween(t,1.12f,1.58f),true,
+                        size:Lerp(1,FistScale,contact),seam:Vector2.Lerp(shoulder,joint,contact));
+                    return;
                 }
-                var target=Vector2.Lerp(palm,goal,brace);
-                arm.Reach(target,Vector2.Lerp(elbow,pole,brace),reach,true,
-                    size:1+(plant?.12f:.015f)*brace,seam:seam);
+                var pole=CoatPoint(front,440+side*222,754);
+                var goal=CoatPoint(front,440+side*352,679-21*liftHead);
+                arm.Reach(Vector2.Lerp(palm,goal,brace),Vector2.Lerp(elbow,pole,brace),reach,true,
+                    size:1+.015f*brace);
             }
             Swing(leftArm,-1,sign>0);
             Swing(rightArm,1,sign<0);

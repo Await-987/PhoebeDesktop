@@ -315,13 +315,12 @@ namespace Phoebe
                        knee.t.gameObject.activeInHierarchy==l.t.gameObject.activeInHierarchy||
                        strideBoot.t.gameObject.activeInHierarchy==r.t.gameObject.activeInHierarchy)
                         throw new System.Exception($"Duplicated or missing limb at {t}");
-                    if(!flying&&t<=.98f)
+                    if(!flying&&t<=1.12f)
                     {
-                        var fist=front.t.InverseTransformPoint(coat.t.TransformPoint(arm.Position.x-435,850-arm.Position.y,0));
-                        if(!arm.Active||Mathf.Abs(fist.x+31*sign)>1||Mathf.Abs(fist.y-50)>1||
-                           Mathf.Abs(front.t.InverseTransformPoint(knee.t.position).y)>1||
-                           Mathf.Abs(front.t.InverseTransformPoint(strideBoot.t.position).y)>1)
-                            throw new System.Exception($"Lost three-point contact at {t}, fist {fist}");
+                        arm.VerifySupport(-SupportOffset*sign,t<=.98f);
+                        if(t<=.98f&&(Mathf.Abs(front.t.InverseTransformPoint(knee.t.position).y)>1||
+                           Mathf.Abs(front.t.InverseTransformPoint(strideBoot.t.position).y)>1))
+                            throw new System.Exception($"Lost three-point contact at {t}");
                     }
                     if(!flying&&knee.t.gameObject.activeInHierarchy)
                     {
