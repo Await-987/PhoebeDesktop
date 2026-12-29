@@ -5,7 +5,7 @@ namespace Phoebe
 {
     internal enum Mood { Calm, Curious, Playful, Affectionate, Grumpy, Sleepy }
     internal enum Invitation { Cuddle, Twirl }
-    internal enum Pastime { Stroll, Explore, Jump, Spin, Watch, Peek, Wave, Nap, Sit }
+    internal enum Pastime { Stroll, Explore, Jump, Spin, Watch, Peek, Wave, Nap, Sit, Read, Dance, Tease, Shy, Kiss, Sneeze }
 
     // The motor owns physical commitments (a jump must land). This class owns
     // temperament. All its clocks run on simulation seconds, including the tap streak.
@@ -55,10 +55,10 @@ namespace Phoebe
             if(paused)return;
             Cooldown=Max(0,Cooldown-dt);
             if(asleep)return;
-            bool active=act==Act.Jump||act==Act.Spin||act==Act.Vault||act==Act.Climb;
+            bool active=act==Act.Jump||act==Act.Spin||act==Act.Vault||act==Act.Climb||act==Act.Dance;
             bool resting=act==Act.Sit||act==Act.Look||act==Act.Sulk;
             Energy=Clamp01(Energy+dt*(resting?.004f:active?-.023f:act==Act.Walk?-.009f:-.0032f));
-            Curiosity=Clamp01(Curiosity+dt*(act==Act.Climb?-.21f:act==Act.Look?-.08f:.011f));
+            Curiosity=Clamp01(Curiosity+dt*(act==Act.Climb?-.21f:act==Act.Look?-.08f:act==Act.Read?-.048f:.011f));
         }
         internal void SetVisits(bool value)
         {
@@ -155,6 +155,15 @@ namespace Phoebe
             Offer(Pastime.Wave,close?2f:.45f+Bond*.006f);
             Offer(Pastime.Jump,playful?3f:Energy);
             Offer(Pastime.Spin,playful?2f:.75f*Energy);
+            Offer(Pastime.Read,onLedge?1.7f:.42f+Curiosity*.75f);
+            Offer(Pastime.Dance,playful?1.75f:Energy*.38f);
+            Offer(Pastime.Tease,playful?1.2f:.15f);
+            Offer(Pastime.Sneeze,.14f);
+            if(close)
+            {
+                Offer(Pastime.Shy,1.85f);
+                Offer(Pastime.Kiss,.70f+Bond*.015f);
+            }
             if(onLedge)Offer(Pastime.Sit,2.8f);
             else
             {

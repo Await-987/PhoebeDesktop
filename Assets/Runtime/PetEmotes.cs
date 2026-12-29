@@ -5,7 +5,7 @@ namespace Phoebe
     // Root coordinates are fixed to the portrait, independent of the actor's facing.
     internal sealed class PetEmotes : System.IDisposable
     {
-        enum Mark { Heart, Spark, Zed, Dust, Bang }
+        enum Mark { Heart, Spark, Zed, Dust, Bang, Kiss, OrbitStar, Note, Duet, Puff }
 
         struct Particle
         {
@@ -16,11 +16,12 @@ namespace Phoebe
         }
 
         const int Tile = 48;
-        readonly Sprite[] art = new Sprite[5];
+        readonly Sprite[] art = new Sprite[(int)Mark.Puff + 1];
         readonly Particle[] pool = new Particle[24];
         readonly Transform layer;
         readonly Texture2D atlas;
         int side = 1;
+        int danceSide = 1;
         bool disposed;
 
         internal PetEmotes(Transform root)
@@ -61,6 +62,27 @@ namespace Phoebe
                     Add(Mark.Spark, 114 * side, 69, 11 * side, 18, 13, .23f, .55f);
                     Add(Mark.Spark, -76 * side, 95, -6 * side, 12, 16, .34f, .6f);
                     break;
+                case "kiss":
+                    Add(Mark.Kiss, 2, -20, 105, 85, 36, 0, 1.35f, -11);
+                    Add(Mark.Kiss, 4, -20, 122, 41, 22, .13f, 1.12f, 13);
+                    Add(Mark.Kiss, 3, -20, 76, 102, 19, .29f, 1.27f, -6);
+                    break;
+                case "dizzy":
+                    // One orbit even if a second spin interrupts the first.
+                    Clear(Mark.OrbitStar);
+                    for (int i = 0; i < 3; i++)
+                        Add(Mark.OrbitStar, 0, 104, 61, 14, 27, 0, 2f, 120 * i);
+                    break;
+                case "dance":
+                    danceSide = -danceSide;
+                    Add(Mark.Note, danceSide * 91, 8, danceSide * 27, 63, 34, 0, 1.3f, -13 * danceSide);
+                    Add(Mark.Duet, -danceSide * 91, 28, -danceSide * 23, 63, 38, 0, 1.3f, 14 * danceSide);
+                    break;
+                case "sneeze":
+                    Add(Mark.Puff, 26, -24, 97, 13, 33, 0, .64f, -10);
+                    Add(Mark.Puff, 27, -25, 79, -22, 25, .06f, .56f, 11);
+                    Add(Mark.Puff, 30, -26, 61, 36, 22, .11f, .60f, 19);
+                    break;
                 case "stars":
                     for (int s = -1; s <= 1; s += 2)
                     {
@@ -84,16 +106,23 @@ namespace Phoebe
                     break;
                 case "surprise":
                     // The last tap's hearts should not keep flying through a pout.
-                    for(int i=0;i<pool.Length;i++)
-                    {
-                        if(pool[i].life==0||pool[i].mark!=Mark.Heart&&pool[i].mark!=Mark.Zed)continue;
-                        pool[i].life=0;
-                        pool[i].view.enabled=false;
-                    }
+                    Clear(Mark.Heart);
+                    Clear(Mark.Kiss);
+                    Clear(Mark.Zed);
                     Add(Mark.Bang, 77, 80, 11, 22, 42, 0, .88f, -15);
                     Add(Mark.Spark, 95, 68, 18, 11, 17, .08f, .58f);
                     Add(Mark.Spark, 54, 99, 5, 17, 14, .12f, .55f);
                     break;
+            }
+        }
+
+        void Clear(Mark mark)
+        {
+            for (int i = 0; i < pool.Length; i++)
+            {
+                if (pool[i].life == 0 || pool[i].mark != mark) continue;
+                pool[i].life = 0;
+                pool[i].view.enabled = false;
             }
         }
 
@@ -158,6 +187,37 @@ namespace Phoebe
                         pos.x += 5 * wave;
                         angle += 8 * wave;
                         break;
+                    case Mark.Kiss:
+                        // Slip past the cheek at mouth height before opening up and floating away.
+                        float rise = Mathf.Clamp01((t - .19f) / .81f);
+                        pos.x = p.start.x + 58 * (1 - u * u * u * u) + (p.travel.x - 58) * t + 3 * wave;
+                        pos.y = p.start.y - 8 * Mathf.Sin(Mathf.PI * Mathf.Min(1, t / .37f))
+                            + p.travel.y * rise * (.55f + .45f * rise);
+                        scale *= .22f + .78f * Mathf.SmoothStep(0, 1, (t - .14f) / .23f);
+                        angle += 12 * wave;
+                        break;
+                    case Mark.OrbitStar:
+                        // Tilt carries the initial phase. Near stars are larger and lower.
+                        float theta = p.tilt * Mathf.Deg2Rad + 4 * Mathf.PI * t;
+                        float near = Mathf.Cos(theta);
+                        pos.x = p.start.x + p.travel.x * Mathf.Sin(theta);
+                        pos.y = p.start.y - p.travel.y * near + 2 * wave;
+                        angle = 18 * Mathf.Sin(theta) + 72 * t;
+                        scale *= .93f + .17f * near;
+                        break;
+                    case Mark.Note:
+                    case Mark.Duet:
+                        float bounce = Mathf.Sin(4 * Mathf.PI * t + (p.mark == Mark.Note ? 0 : Mathf.PI));
+                        pos.x += 5 * wave;
+                        pos.y = p.start.y + p.travel.y * t + 6 * bounce;
+                        angle += 13 * bounce;
+                        scale *= 1 + .08f * bounce;
+                        break;
+                    case Mark.Puff:
+                        pos.y = p.start.y + p.travel.y * t;
+                        scale *= .32f + .88f * t;
+                        angle += 9 * wave;
+                        break;
                     case Mark.Spark:
                         angle += (t - .5f) * 52;
                         scale *= .86f + .14f * Mathf.Cos(4 * Mathf.PI * t);
@@ -188,6 +248,15 @@ namespace Phoebe
 
         static float Length(float x, float y) => Mathf.Sqrt(x * x + y * y);
 
+        static float Stroke(float x, float y, float ax, float ay, float bx, float by)
+        {
+            float dx = bx - ax, dy = by - ay;
+            float t = Mathf.Clamp01(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy));
+            return Length(x - ax - t * dx, y - ay - t * dy);
+        }
+
+        static float NoteHead(float x, float y) => Length(x, (y - .29f * x) * 1.31f) - .246f;
+
         // Signed distances in tile space, with straight alpha for Sprites/Default.
         static Color Paint(Mark mark, float x, float y)
         {
@@ -199,12 +268,45 @@ namespace Phoebe
             switch (mark)
             {
                 case Mark.Heart:
+                case Mark.Kiss:
                     float height = y + .69f;
                     d = y >= -.03f ? Length(a - .33f, y - .245f) - .39f
                         : (a - height * (1.02f - .155f * height)) * .74f;
                     ink = Color.Lerp(new Color(.91f, .22f, .39f), new Color(1, .66f, .71f), y + .45f);
                     float shine = Length(x + .44f, (y - .4f - .48f * (x + .44f)) * 1.45f);
                     ink = Color.Lerp(ink, cream, Mathf.Clamp01((.126f - shine) * 19));
+                    break;
+                case Mark.OrbitStar:
+                    // Fold the sample into one half of a five-pointed star, then round its corners.
+                    const float sector = 2 * Mathf.PI / 5;
+                    float theta = Mathf.Round(Mathf.Atan2(x, y) / sector) * sector;
+                    float sx = Mathf.Abs(x * Mathf.Cos(theta) - y * Mathf.Sin(theta));
+                    float sy = x * Mathf.Sin(theta) + y * Mathf.Cos(theta);
+                    float edge = Stroke(sx, sy, 0, .69f, .224f, .308f);
+                    d = (.382f * sx + .224f * (sy - .69f) > 0 ? edge : -edge) - .038f;
+                    ink = Color.Lerp(new Color(1, .62f, .05f), new Color(1, .96f, .36f), y + .55f);
+                    cream = new Color(1, .68f, .16f);
+                    break;
+                case Mark.Note:
+                    float q = Mathf.Clamp01((.59f - y) / .54f);
+                    float flag = Length((x + .055f - .49f * q * (2 - q)) * .76f, y - .59f + q * .54f);
+                    d = Mathf.Min(NoteHead(x + .23f, y + .43f),
+                        Mathf.Min(flag, Stroke(x, y, -.055f, -.4f, -.055f, .59f)) - .102f);
+                    ink = Color.Lerp(new Color(.12f, .59f, .82f), new Color(.39f, .95f, .8f), y + .54f);
+                    break;
+                case Mark.Duet:
+                    float stems = Mathf.Min(Stroke(x, y, -.29f, -.42f, -.29f, .41f),
+                        Stroke(x, y, .43f, -.27f, .43f, .56f));
+                    float beam = Stroke(x, y, -.28f, .39f, .42f, .54f) - .118f;
+                    d = Mathf.Min(Mathf.Min(stems - .087f, beam),
+                        Mathf.Min(NoteHead(x + .46f, y + .45f), NoteHead(x - .26f, y + .30f)));
+                    ink = Color.Lerp(new Color(.66f, .37f, .94f), new Color(1, .58f, .79f), y + .49f);
+                    break;
+                case Mark.Puff:
+                    d = Mathf.Min(Mathf.Min(Length(x + .41f, y + .05f) - .30f, Length(x - .39f, y) - .34f),
+                        Mathf.Min(Length(x + .04f, y - .17f) - .40f, Length(x - .06f, y + .19f) - .36f));
+                    ink = Color.Lerp(new Color(.82f, .93f, 1), Color.white, y + .60f);
+                    cream = new Color(.64f, .8f, .96f);
                     break;
                 case Mark.Zed:
                     float bar = Length(Mathf.Max(a - .42f, 0), b - .47f);

@@ -13,6 +13,7 @@ namespace Phoebe
         internal float Progress => Clamp01(Age / duration);
         internal Vector2 Feet {get; private set;}
         internal float SpeedY {get; private set;}
+        internal float StepCycle {get;private set;}
         internal int Facing {get;private set;}=-1;
         internal bool Paused {get;private set;}
         internal bool OnFloor => floor == IntPtr.Zero;
@@ -26,7 +27,9 @@ namespace Phoebe
         Ledge support, ladder;
         int commandOnLanding;
         bool approaching, wall, edgeLeft, intro=true;
-        float duration=1, nextSleep, surveyTime, arcHeight;
+        float duration=1, nextSleep, surveyTime, arcHeight, walkSpeed, nextAccent;
+        float shakeAnchor, shakeWindow;
+        int reversals, shakeSign;
         Vector2 start, end;
         float margin=>84*Zoom;
         float topLimit=>Bounds.yMin+209*Zoom;
@@ -48,13 +51,17 @@ namespace Phoebe
         }
         void Begin(Act act,float span)
         {
-            Action=act;Age=0;duration=Max(.001f,span);nextSleep=0;
+            Action=act;Age=0;duration=Max(.001f,span);nextSleep=0;nextAccent=0;
             switch(act)
             {
                 case Act.Wave:case Act.Spin:case Act.Invite:emit("stars");break;
                 case Act.Love:case Act.Nuzzle:emit("love");break;
                 case Act.Pout:case Act.Lift:emit("surprise");break;
                 case Act.Landing:emit("land");break;
+                case Act.Dizzy:emit("dizzy");break;
+                case Act.Kiss:nextAccent=.95f;break;
+                case Act.Sneeze:nextAccent=1.03f;break;
+                case Act.Shy:nextAccent=1.34f;break;
             }
         }
         bool Find(IntPtr id,out Ledge found)
@@ -112,6 +119,8 @@ namespace Phoebe
             end=new Vector2(Clamp(target,platformLeft,platformRight),Feet.y);
             Facing=end.x<Feet.x?-1:1;
             float pace=Visiting?345:approaching?232:Mind.Feeling==Mood.Playful?198:Mind.Energy<.4f?109:148;
+            walkSpeed=pace*Zoom;
+            StepCycle=.25f;
             Begin(Act.Walk,Max(.16f,Abs(end.x-Feet.x)/(Zoom*pace)));
         }
         internal void Resize(float zoom)
@@ -119,17 +128,30 @@ namespace Phoebe
             Zoom=zoom;Scan();Feet=Constrain(Feet);
             Fall();
         }
-        internal void Drag(Vector2 point)
+        internal void Drag(Vector2 point,float dt=0)
         {
             if(!Held)
             {
                 commandOnLanding=0;
                 CancelVisit();ClearLine();Mind.Postpone(35);
                 intro=false;approaching=false;floor=IntPtr.Zero;Begin(Act.Lift,1);
+                shakeAnchor=point.x;shakeWindow=0;shakeSign=reversals=0;
             }
             Feet=Constrain(point);
+            if((shakeWindow-=dt)<=0)shakeSign=reversals=0;
+            if(Abs(Feet.x-shakeAnchor)>72*Zoom)
+            {
+                int direction=Feet.x>shakeAnchor?1:-1;
+                if(shakeSign!=0&&direction!=shakeSign)reversals++;
+                shakeSign=direction;shakeWindow=.48f;shakeAnchor=Feet.x;
+            }
         }
-        internal void Drop(){if(Held){Scan();Fall();}}
+        internal void Drop()
+        {
+            if(!Held)return;
+            if(reversals>=2)commandOnLanding=22;
+            Scan();Fall();
+        }
         bool Grounded=>Action!=Act.Climb&&Action!=Act.Jump&&Action!=Act.Drop&&Action!=Act.Vault
                        &&Action!=Act.WindUp&&!Held&&!Floating;
         void Fall(bool toGround=false)
@@ -274,7 +296,7 @@ namespace Phoebe
             if(cmd==6){Fall(true);return;}
             if(!Grounded||airborne)
             {
-                if(cmd==2||cmd==4||cmd==5)commandOnLanding=cmd;
+                if(cmd==2||cmd==4||cmd==5||cmd>=20&&cmd<=29)commandOnLanding=cmd;
                 Fall();
                 return;
             }
@@ -284,6 +306,21 @@ namespace Phoebe
                 case 2:Mind.Play();Bounce(!OnFloor&&Feet.y-topLimit<50);break;
                 case 4:Begin(Act.Doze,16);Line("就眯一小会儿…");break;
                 case 5:Begin(Act.Wave,2);break;
+                case 20:Begin(Act.Kiss,2.2f);break;
+                case 21:Begin(Act.Shy,2.75f);break;
+                case 22:Begin(Act.Dizzy,2.35f);break;
+                case 23:Begin(Act.Stretch,2.65f);break;
+                case 24:Begin(Act.Tease,2.15f);break;
+                case 25:Begin(Act.Read,7.5f);break;
+                case 26:Mind.Play();Begin(Act.Dance,4.28f);break;
+                case 27:Begin(Act.Sneeze,2.05f);break;
+                case 28:case 29:
+                    int direction=cmd==28?-1:1;
+                    float room=direction<0?Feet.x-platformLeft:platformRight-Feet.x;
+                    if(room<60*Zoom&&!OnFloor){commandOnLanding=cmd;Fall(true);break;}
+                    Walk(Feet.x+direction*310*Zoom);
+                    if(room<1){Facing=direction;Begin(Act.Idle,.6f);}
+                    break;
             }
         }
         int ledgeStep;
@@ -299,6 +336,12 @@ namespace Phoebe
             {
                 case Pastime.Explore:Mind.Explore();Approach(false);break;
                 case Pastime.Spin:Mind.Play();Begin(Act.Spin,1.32f);break;
+                case Pastime.Dance:Mind.Play();Begin(Act.Dance,4.28f);break;
+                case Pastime.Kiss:Begin(Act.Kiss,2.2f);break;
+                case Pastime.Shy:Begin(Act.Shy,2.75f);break;
+                case Pastime.Tease:Begin(Act.Tease,2.15f);break;
+                case Pastime.Read:Begin(Act.Read,7.5f);break;
+                case Pastime.Sneeze:Begin(Act.Sneeze,2.05f);break;
                 case Pastime.Stroll:
                     if(platformRight-platformLeft<45*Zoom){Begin(Act.Sit,3.8f);break;}
                     float direction=Feet.x<(platformLeft+platformRight)*.5f?1:-1;
@@ -321,7 +364,14 @@ namespace Phoebe
             switch(Action)
             {
                 case Act.Walk:
-                    Feet=Vector2.Lerp(start,end,p);
+                    // A moving window can cross our path. Follow the actual
+                    // horizontal displacement rather than the initial heading.
+                    float dx=MoveTowards(Feet.x,end.x,dt*walkSpeed)-Feet.x;
+                    if(Abs(dx)>.001f)Facing=dx<0?-1:1;
+                    Feet=new Vector2(Feet.x+dx,Feet.y);
+                    StepCycle=Repeat(StepCycle+Abs(dx)/(76*Zoom),1);
+                    if(Abs(end.x-Feet.x)>.01f)p=0;
+                    else p=1;
                     break;
                 case Act.Climb:
                     float stepped=p-.009f*Sin(p*PI*Min(32,2*Round(duration*2)));
@@ -333,6 +383,13 @@ namespace Phoebe
                 case Act.Drop:Feet=Vector2.Lerp(start,end,p*p);break;
                 case Act.Doze:
                     if(Age>=nextSleep){emit("sleep");nextSleep=Age+.93f;}
+                    break;
+                case Act.Dance:case Act.Sneeze:case Act.Kiss:case Act.Shy:
+                    if(Age>=nextAccent)
+                    {
+                        emit(Action==Act.Dance?"dance":Action==Act.Kiss?"kiss":Action==Act.Sneeze?"sneeze":"love");
+                        nextAccent=Action==Act.Dance?Age+1.08f:float.PositiveInfinity;
+                    }
                     break;
             }
             if(Floating)Feet=meetingPoint+Vector2.down*(Zoom*4*Sin(Age*3.6f));
@@ -361,6 +418,7 @@ namespace Phoebe
                     if(approaching){ScaleEdge();break;}
                     Begin(Act.Idle,Rng.Range(.95f,2.2f));break;
                 case Act.Idle:Think();break;
+                case Act.Doze:if(!Paused&&!Away){Begin(Act.Stretch,2.65f);break;}goto default;
                 case Act.Wave:if(intro){Think();break;}goto default;
                 case Act.Sit:if(!OnFloor&&!Paused&&!Away){Bounce(true);break;}goto default;
                 case Act.Pout:Begin(Act.Sulk,4.2f);break;

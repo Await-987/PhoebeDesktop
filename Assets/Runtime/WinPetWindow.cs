@@ -16,7 +16,7 @@ namespace Phoebe
                    SWP_SHOWWINDOW = 0x40, SWP_HIDEWINDOW = 0x80, SWP_NOOWNERZORDER = 0x200,
                    SWP_ASYNCWINDOWPOS = 0x4000;
         const uint KeepBounds = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOOWNERZORDER;
-        const uint ULW_ALPHA = 2, MF_CHECKED = 8, MF_SEPARATOR = 0x800;
+        const uint ULW_ALPHA = 2, MF_CHECKED = 8, MF_POPUP = 0x10, MF_SEPARATOR = 0x800;
         const uint TPM_RIGHTBUTTON = 2, TPM_NONOTIFY = 0x80, TPM_RETURNCMD = 0x100;
         static readonly IntPtr Topmost = new IntPtr(-1);
         static readonly IntPtr PerMonitorV2 = new IntPtr(-4);
@@ -162,6 +162,7 @@ namespace Phoebe
                     Add(menu, 3, "爬窗口");
                     Add(menu, 4, "小睡");
                     Add(menu, 5, "挥手");
+                    AddActionMenu(menu);
                     Add(menu, 6, "回到任务栏");
                     Add(menu, 0, null);
                     Add(menu, 8, "缩放 75%", scale == 75);
@@ -176,6 +177,33 @@ namespace Phoebe
                         x, y, Handle, IntPtr.Zero);
                 }
                 finally { DestroyMenu(menu); }
+            }
+        }
+
+        static void AddActionMenu(IntPtr parent)
+        {
+            IntPtr actions = CreatePopupMenu();
+            if (actions == IntPtr.Zero) throw Error("CreatePopupMenu");
+            try
+            {
+                Add(actions, 20, "飞吻");
+                Add(actions, 21, "害羞捂脸");
+                Add(actions, 22, "眼冒金星");
+                Add(actions, 23, "伸懒腰");
+                Add(actions, 24, "做鬼脸");
+                Add(actions, 25, "读星星绘本");
+                Add(actions, 26, "跳支舞");
+                Add(actions, 27, "打喷嚏");
+                Add(actions, 0, null);
+                Add(actions, 28, "向左走");
+                Add(actions, 29, "向右走");
+                // Once attached, the parent destroys this submenu recursively.
+                if (!AppendMenuW(parent, MF_POPUP, actions, "动作和表情")) throw Error("AppendMenuW");
+            }
+            catch
+            {
+                DestroyMenu(actions);
+                throw;
             }
         }
 
@@ -270,6 +298,8 @@ namespace Phoebe
         [DllImport(User, SetLastError = true)] static extern IntPtr CreatePopupMenu();
         [DllImport(User, ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
         static extern bool AppendMenuW(IntPtr menu, uint flags, UIntPtr id, string text);
+        [DllImport(User, ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool AppendMenuW(IntPtr menu, uint flags, IntPtr submenu, string text);
         [DllImport(User, SetLastError = true)]
         static extern int TrackPopupMenuEx(IntPtr menu, uint flags, int x, int y, IntPtr owner, IntPtr parameters);
         [DllImport(User)] static extern bool DestroyMenu(IntPtr menu);

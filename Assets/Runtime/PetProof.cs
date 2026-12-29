@@ -103,6 +103,42 @@ namespace Phoebe
                 test.Command(12);advance(55);
                 require(!test.Visiting&&!test.Mind.AllowsVisits,"toggle cancels");
             }
+            var marks=new System.Collections.Generic.HashSet<string>();
+            test=new PetMotor(new DesktopSurfaces(false),1,mark=>marks.Add(mark));
+            test.Command(1);
+            var expected=new[]{Act.Kiss,Act.Shy,Act.Dizzy,Act.Stretch,Act.Tease,Act.Read,Act.Dance,Act.Sneeze};
+            for(int i=0;i<expected.Length;i++)
+            {
+                test.Command(20+i);
+                require(test.Action==expected[i],"menu "+expected[i]);
+                wait(Act.Idle,8);
+                test.Command(20+i);advance(9);
+                test.Drag(new Vector2(620,380));
+                require(test.Held,"could not interrupt "+expected[i]);
+                test.Drop();wait(Act.Idle,2);
+            }
+            foreach(string mark in new[]{"kiss","love","dizzy","dance","sneeze"})
+                require(marks.Contains(mark),"missing particle event "+mark);
+            foreach(int dir in new[]{-1,1})
+            {
+                float from=test.Feet.x;
+                test.Command(dir<0?28:29);
+                float cycle=test.StepCycle;
+                for(int j=0;j<10;j++)
+                {
+                    float before=test.Feet.x;
+                    advance(1);
+                    require(test.Action==Act.Walk&&test.Facing==dir&&(test.Feet.x-before)*dir>0,"profile heading");
+                }
+                float distance=Mathf.Abs(test.Feet.x-from);
+                require(Mathf.Abs(test.StepCycle-Mathf.Repeat(cycle+distance/76f,1))<.001f,"walking cadence");
+                wait(Act.Idle,4);
+            }
+            foreach(int x in new[]{420,580,380,620})test.Drag(new Vector2(x,350),.09f);
+            test.Drop();wait(Act.Dizzy,2);
+            test.Command(25);test.Drag(new Vector2(690,240));test.Drop();wait(Act.Idle,2);
+            require(!test.Held&&!test.Visiting,"book can be interrupted");
+            Debug.Log("PET PROFILES AND GESTURES PASSED");
             Debug.Log("PET MOOD AND VISIT TESTS PASSED");
             Debug.Log("PET TESTS PASSED");
         }

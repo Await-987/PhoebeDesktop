@@ -6,18 +6,18 @@ using static UnityEngine.Mathf;
 namespace Phoebe
 {
     internal enum Act { Idle, Walk, WindUp, Jump, Drop, Landing, Climb, Vault, Wave, Love, Pout, Doze, Sit, Look, Lift, Spin,
-                        Invite, Nuzzle, Sulk, Peek }
+                        Invite, Nuzzle, Sulk, Peek, Kiss, Shy, Dizzy, Stretch, Tease, Read, Dance, Sneeze }
 
     // Art coordinates on the 880 x 1090 design sheet, feet at y=1080.
-    internal sealed class PhoebeRig : IDisposable
+    internal sealed partial class PhoebeRig : IDisposable
     {
         const float K = 204f / 1090f;
         readonly Dictionary<string, (Sprite sprite, Vector2 center)> sheet = new Dictionary<string, (Sprite, Vector2)>();
         readonly Transform body;
-        readonly Bone front, profile, back;
+        readonly Bone front, back;
+        readonly SideView leftSide, rightSide;
         readonly Bone coat, face, locks, hat, l, r, handL, handR, eyeL, eyeR, brows, blush, happy, closed, wink, squint;
         readonly Bone starL, starR, mouth, grin, open, pout;
-        readonly Bone sl, sr, top, sideHat, sideEye, sash, arm, farArm, eyeLid;
         readonly Bone backHat, hair, bl, br, gripL, gripR;
         float blinkTimer = 1.3f, wobble, lookX, lookY, swing, phase, trail, time;
         Act previousAct;
@@ -101,18 +101,9 @@ namespace Phoebe
             grin=Part(face,"grin",420,592,10);
             pout=Part(face,"pout",420,592,10);
 
-            profile=Part(null,"Profile",440,1080);
-            sl=Part(profile,"boot",378,900,1,49);
-            sr=Part(profile,"boot",378,900,3,36);
-            top=Part(profile,"Profile torso",414,885);
-            Part(top,"sideSkirt",400,758,4);
-            farArm=Part(top,"grip",350,699,2,-21);
-            Part(top,"sideFace",420,435,6);
-            sideEye=Part(top,"sideEye",203,514,7);
-            eyeLid=Part(top,"wink",545,518,7,-342);
-            sideHat=Part(top,"sideHat",410,172,9);
-            sash=Part(top,"sash",282,682,8);
-            arm=Part(top,"sideArm",367,705,10);
+            leftSide=new SideView(this,false);
+            rightSide=new SideView(this,true);
+            props=new Props(this);
 
             back=Part(null,"Back",440,1080);
             bl=Part(back,"boot",378,900,1);
@@ -127,7 +118,8 @@ namespace Phoebe
         // One accent with a soft attack and release, measured in seconds.
         static float Pulse(float t,float center,float radius) => SmoothStep(1f,0f,Abs(t-center)/radius);
 
-        internal void Draw(Act act,float age,float progress,int dir,float vy,Vector2 gaze,float dt,Mood mood=Mood.Calm)
+        internal void Draw(Act act,float age,float progress,int dir,float vy,Vector2 gaze,float dt,Mood mood=Mood.Calm,
+                           float stepCycle=-1)
         {
             time+=dt;
             blinkTimer-=dt;
@@ -176,7 +168,8 @@ namespace Phoebe
                 int view=FloorToInt(progress*8)%4;
                 side=view==1||view==3;rear=view==2;flip=view==3;
             }
-            front.Show(!side&&!rear);profile.Show(side);back.Show(rear);
+            front.Show(!side&&!rear);back.Show(rear);
+            leftSide.root.Show(side&&!flip);rightSide.root.Show(side&&flip);
             float motion=walk||climb?1:0;
             swing=MoveTowards(swing,motion,dt*6);
             phase+=dt*(climb?12f:10.8f);
@@ -200,19 +193,8 @@ namespace Phoebe
 
             if(side)
             {
-                profile.mirror=flip;profile.Pose();
-                float a=climb?stride*45:stride*27;
-                if(flying){a=27f;stride=.7f;}
-                float stepA=Max(0,-Cos(phase))*swing,stepB=Max(0,Cos(phase))*swing;
-                sl.Pose(a,climb?-80:0,-stepA*(climb?115:44));
-                sr.Pose(-a,climb?-80:0,-stepB*(climb?115:44));
-                top.Pose((climb?4:1)+stride*1.4f,0,4*breath-Abs(stride)*(climb?27:20));
-                sideHat.Pose(1.5f*drift+2*wobble,0,-10*Abs(wobble)-trail*.39f);
-                sash.Pose(-10*Abs(wobble)-trail*.28f);
-                arm.Pose(climb?-86+stride*28:flying?-56:stride*28,climb?-70:0,climb?-45:0);
-                farArm.Pose(climb?-88-stride*28:-stride*28,climb?-51:0,climb?-30:0);
-                sideEye.Pose(0,-6,-4,1,blink);
-                eyeLid.Show(false);
+                var view=flip?rightSide:leftSide;
+                view.Draw(this,act,stepCycle,blink,drift,breath);
                 return;
             }
             if(rear)
@@ -223,6 +205,12 @@ namespace Phoebe
                 bl.Pose(4-12*stampL,0,-61*stampL);br.Pose(-4+12*stampR,0,-61*stampR);
                 gripL.Pose(7+breath*6-28*huff-18*stampR);
                 gripR.Pose(-7-breath*6+28*huff+18*stampL);
+                return;
+            }
+            bool special=props.Prepare(this,act);
+            if(special)
+            {
+                DrawGesture(act,age,progress,hold,blink,drift,breath);
                 return;
             }
             bool amazed=lifted||flying||act==Act.WindUp;

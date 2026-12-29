@@ -162,12 +162,15 @@ namespace Phoebe
                 if(Input.GetKeyDown(KeyCode.W))motor.Command(5);
                 if(Input.GetKeyDown(KeyCode.F))motor.Command(11);
                 if(Input.GetKeyDown(KeyCode.Q))motor.Command(12);
+                if(Input.GetKeyDown(KeyCode.LeftArrow))motor.Command(28);
+                if(Input.GetKeyDown(KeyCode.RightArrow))motor.Command(29);
+                for(int i=0;i<8;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i)))motor.Command(20+i);
             }
             motor.Observe(mouse,over,left||right);
             if(!wasLeft&&left&&over&&!menuHeld)
             {pressed=true;downAt=mouse;offset=motor.Feet-mouse;pressTime=Time.unscaledTime;}
             if(pressed&&left&&(motor.Held||(mouse-downAt).sqrMagnitude>64*Zoom*Zoom))
-                motor.Drag(mouse+offset);
+                motor.Drag(mouse+offset,Time.unscaledDeltaTime);
             if(pressed&&!left)
             {
                 pressed=false;
@@ -204,7 +207,7 @@ namespace Phoebe
             UpdateOrigin();
             var gaze=(mouse-motor.Feet+Vector2.up*(121*Zoom))/(120*Zoom);
             gaze.x=Mathf.Clamp(gaze.x,-1,1);gaze.y=Mathf.Clamp(gaze.y,-1,1);
-            rig.Draw(motor.Action,motor.Age,motor.Progress,motor.Facing,motor.SpeedY,gaze,dt,motor.Expression);
+            rig.Draw(motor.Action,motor.Age,motor.Progress,motor.Facing,motor.SpeedY,gaze,dt,motor.Expression,motor.StepCycle);
             particles.Tick(dt);
             bubble.Tick(dt,(motor.Feet.y-motor.Bounds.yMin)/Zoom,
                 (motor.Feet.x-motor.Bounds.xMin)/Zoom,(motor.Bounds.xMax-motor.Feet.x)/Zoom);
