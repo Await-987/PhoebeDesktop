@@ -117,7 +117,7 @@ namespace Phoebe
                 require(test.Held,"could not interrupt "+expected[i]);
                 test.Drop();wait(Act.Idle,2);
             }
-            foreach(string mark in new[]{"kiss","love","dizzy","dance","sneeze"})
+            foreach(string mark in new[]{"kiss","shy","dizzy","dance","sneeze"})
                 require(marks.Contains(mark),"missing particle event "+mark);
             foreach(int dir in new[]{-1,1})
             {

@@ -61,7 +61,7 @@ namespace Phoebe
                 case Act.Dizzy:emit("dizzy");break;
                 case Act.Kiss:nextAccent=.95f;break;
                 case Act.Sneeze:nextAccent=1.03f;break;
-                case Act.Shy:nextAccent=1.34f;break;
+                case Act.Shy:emit("shy");break;
             }
         }
         bool Find(IntPtr id,out Ledge found)
@@ -384,10 +384,10 @@ namespace Phoebe
                 case Act.Doze:
                     if(Age>=nextSleep){emit("sleep");nextSleep=Age+.93f;}
                     break;
-                case Act.Dance:case Act.Sneeze:case Act.Kiss:case Act.Shy:
+                case Act.Dance:case Act.Sneeze:case Act.Kiss:
                     if(Age>=nextAccent)
                     {
-                        emit(Action==Act.Dance?"dance":Action==Act.Kiss?"kiss":Action==Act.Sneeze?"sneeze":"love");
+                        emit(Action==Act.Dance?"dance":Action==Act.Kiss?"kiss":"sneeze");
                         nextAccent=Action==Act.Dance?Age+1.08f:float.PositiveInfinity;
                     }
                     break;

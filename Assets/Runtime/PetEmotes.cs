@@ -54,6 +54,14 @@ namespace Phoebe
             if (disposed || !layer) return;
             switch (name)
             {
+                case "shy":
+                    for(int i=0;i<pool.Length;i++)
+                    {
+                        if(pool[i].life==0)continue;
+                        pool[i].life=0;
+                        pool[i].view.enabled=false;
+                    }
+                    break;
                 case "love":
                     side = -side;
                     Add(Mark.Heart, 98 * side, 53, 10 * side, 64, 34, 0, 1.24f, -14 * side);

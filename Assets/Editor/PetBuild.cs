@@ -33,7 +33,7 @@ namespace Phoebe.Editor
             Art("Assets/PhoebeIcon.png",false,512);
             PlayerSettings.productName="Phoebe Desktop";
             PlayerSettings.companyName="Seaside";
-            PlayerSettings.bundleVersion="0.3.0";
+            PlayerSettings.bundleVersion="0.3.1";
             PlayerSettings.colorSpace=ColorSpace.Gamma;
             PlayerSettings.runInBackground=true;
             PlayerSettings.visibleInBackground=true;

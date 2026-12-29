@@ -6,10 +6,51 @@ namespace Phoebe
     internal sealed partial class PhoebeRig
     {
         readonly Props props;
+        // Raised arms stay attached to the coat. The glove follows the cuff
+        // through the elbow's rotation, independent of the nodding head.
+        sealed class BentArm
+        {
+            readonly Bone upper, forearm, glove;
+            readonly bool right;
+            internal BentArm(PhoebeRig rig,bool right)
+            {
+                this.right=right;
+                upper=rig.Part(rig.coat,"upperSleeve",338,690,6,right?217:0,0,right);
+                forearm=rig.Part(rig.coat,"forearm",280,760,14,0,0,right);
+                glove=rig.Part(forearm,"glove",280,850,13);
+                Show(false);
+            }
+            internal void Show(bool visible)
+            {
+                upper.Show(visible);
+                forearm.Show(visible);
+            }
+            internal void Raise(float lift,float nod,bool kiss=false)
+            {
+                Show(true);
+                float sign=right?-1:1;
+                float shoulder=right?555:338;
+                float arc=Sin(PI*lift);
+                float x=Lerp(right?598:295,right?544:308,lift)-sign*69*arc;
+                float y=784-72*lift-13*arc+nod;
+                if(!kiss)
+                {
+                    float together=SmoothStep(0,1,(lift-.8f)/.2f);
+                    x+=sign*11*together;
+                    y-=8*together;
+                }
+                var delta=new Vector2(x-shoulder,y-690);
+                upper.Pose(Atan2(delta.x,delta.y)*Rad2Deg,0,0,1,Clamp(delta.magnitude/99,.6f,1.14f));
+                float angle=Lerp(-17,kiss?137:148,lift);
+                forearm.Pose(sign*angle,x-280,y-760,1,.89f+.14f*lift);
+                glove.Pose(8*lift);
+            }
+        }
         sealed class Props
         {
             internal readonly Bone heartL,heartR,spiralL,spiralR,tiredL,tiredR,redL,redR;
-            internal readonly Bone lips,tongue,yawn,worry,smirk,pawL,pawR,book,page;
+            internal readonly Bone lips,tongue,yawn,worry,smirk,book,page;
+            internal readonly BentArm armL,armR;
             readonly Bone[] extras;
             internal Props(PhoebeRig rig)
             {
@@ -28,14 +69,14 @@ namespace Phoebe
                 yawn=Part("yawn",422,588,11);
                 worry=Part("dizzyLip",422,590,11);
                 smirk=Part("mirth",422,590,11);
-                pawL=Part("cheekPaw",262,775,14);
-                pawR=Part("cheekPaw",262,775,14,333,true);
+                armL=new BentArm(rig,false);
+                armR=new BentArm(rig,true);
                 book=rig.Part(rig.coat,"book",435,780,13);
                 page=rig.Part(book,"page",435,701,12);
                 rig.Part(book,"mitt",215,807,14);
                 rig.Part(book,"mitt",215,807,14,440,0,true);
                 extras=new[]{heartL,heartR,spiralL,spiralR,tiredL,tiredR,redL,redR,lips,
-                    tongue,yawn,worry,smirk,pawL,pawR,book};
+                    tongue,yawn,worry,smirk,book};
                 foreach(var node in extras)node.Show(false);
             }
             bool active;
@@ -45,6 +86,7 @@ namespace Phoebe
                 if(active&&!special)
                 {
                     foreach(var node in extras)node.Show(false);
+                    armL.Show(false);armR.Show(false);
                     rig.handL.Show(true);rig.handR.Show(true);
                 }
                 else if(!active&&!special)return false;
@@ -69,8 +111,8 @@ namespace Phoebe
             float snap=sneeze?Pulse(age,1.04f,.21f):0;
             float recoil=sneeze?Pulse(age,1.33f,.32f):0;
             float kissOut=kiss?Pulse(age,.97f,.55f):0;
-            float cover=shy?SmoothStep(0,1,Min(age/.43f,(1-progress)/.16f)):0;
-            float peek=shy?Pulse(age,1.53f,.55f):0;
+            float cover=shy?SmoothStep(0,1,Min(age/.58f,(1-progress)/.20f)):0;
+            float nod=shy?Pulse(age,1.34f,.75f):0;
             float shimmy=tease?Sin(age*12)*hold:0;
             float bounce=hop*14+recoil*6;
             float squeeze=.14f*snap-.07f*wind-.06f*lift+.04f*cover+hop*.03f;
@@ -83,9 +125,9 @@ namespace Phoebe
             r.Pose(kick+stepR*43,0,-stepR*55);
             float sway=dance?rock*6:dizzy?turn*5:tease?shimmy*2:0;
             coat.Pose(sway+breath,0,breath*5+snap*22);
-            float headAngle=kiss?-9*kissOut:shy?(-5+peek*13)*cover:tease?-9*hold+shimmy*2:
+            float headAngle=kiss?-9*kissOut:shy?-3.5f*cover:tease?-9*hold+shimmy*2:
                 stretch?-6*lift:dizzy?turn*7:read?Sin(age*2.5f)*2:dance?-rock*9:wind*9-snap*17;
-            float bow=cover*11+snap*36-wind*28+(read?13*hold:0)-lift*13;
+            float bow=cover*16+nod*9+snap*36-wind*28+(read?13*hold:0)-lift*13;
             face.Pose(headAngle+drift,sway*1.7f,bow);
             hat.Pose(-headAngle*.27f+drift*2,0,-44*recoil-hop*18-7*breath);
             locks.Pose(-sway*.43f+drift*1.2f);
@@ -96,19 +138,21 @@ namespace Phoebe
             if(tease){left=75*hold+shimmy*14;right=22*hold;}
             if(sneeze){left=24*wind+50*snap;right=left;}
             if(kiss){left=16*hold;right=69*Pulse(age,1.22f,.68f);}
-            bool hiding=cover>.07f, kissing=kiss&&age>.18f&&age<.94f;
+            bool hiding=cover>.055f, kissing=kiss&&age>.18f&&age<.94f;
             bool reading=read&&hold>.04f;
             handL.Show(!hiding&&!reading);handR.Show(!hiding&&!reading&&!kissing);
             handL.Pose(-left);handR.Pose(right);
-            props.pawL.Show(hiding);
-            props.pawR.Show(hiding||kissing);
             if(hiding)
             {
-                float dy=93-143*cover+peek*64+Sin(age*11)*5;
-                props.pawL.Pose(-9,25,dy);
-                props.pawR.Pose(9,-25,dy-12*peek);
+                props.armL.Raise(cover,nod*7);
+                props.armR.Raise(cover,nod*7+4*cover);
             }
-            if(kissing)props.pawR.Pose(26,-69,35-43*Pulse(age,.59f,.41f));
+            else
+            {
+                props.armL.Show(false);
+                if(kissing)props.armR.Raise(SmoothStep(0,1,(age-.18f)/.32f),6,true);
+                else props.armR.Show(false);
+            }
             props.book.Show(reading);
             if(reading)
             {
@@ -118,15 +162,15 @@ namespace Phoebe
                 props.page.Pose(0,0,-14*arc,Cos(PI*pageT),1+.52f*arc);
             }
 
-            bool love=shy&&cover>.5f||kiss&&age>1.14f&&progress<.89f;
+            bool love=kiss&&age>1.14f&&progress<.89f;
             bool squintNow=sneeze&&age>.85f&&age<1.38f;
-            bool shut=kiss&&age>.29f&&age<1.11f||stretch&&lift>.77f;
+            bool shut=shy&&cover>.25f||kiss&&age>.29f&&age<1.11f||stretch&&lift>.77f;
             bool half=stretch&&!shut||sneeze&&wind>.21f&&!squintNow;
             bool laugh=dance&&Sin(beat*1.5f)>.04f;
             bool oneEye=tease&&age>.16f&&progress<.9f;
             bool regular=!love&&!squintNow&&!shut&&!half&&!dizzy&&!laugh;
-            float scan=read?Repeat(age*.7f,1)*26-13:lookX;
-            float down=read?14:lookY;
+            float scan=read?Repeat(age*.7f,1)*26-13:shy?-6:lookX;
+            float down=read?14:shy?10:lookY;
             eyeL.Show(regular);eyeR.Show(regular&&!oneEye);
             eyeL.Pose(0,scan,down,1,blink);eyeR.Pose(0,scan,down,1,blink);
             brows.Pose(tease?5*hold:0,0,dizzy?-14:shy?8:wind*-16);
@@ -134,7 +178,10 @@ namespace Phoebe
             starL.Show(dance&&regular&&blink>.6f);starR.Show(dance&&regular&&blink>.6f);
             starL.Pose(0,scan,down);starR.Pose(0,scan,down);
             blush.Show(tease||kiss||sneeze);
-            props.redL.Show(shy);props.redR.Show(shy);
+            props.redL.Show(shy&&shut);props.redR.Show(shy&&shut);
+            float blushScale=.48f+.52f*hold;
+            props.redL.Pose(0,-16,6,blushScale,blushScale);
+            props.redR.Pose(0,16,6,blushScale,blushScale);
             float pulse=.95f+.07f*Sin(13*age);
             props.heartL.Show(love);props.heartR.Show(love);
             props.heartL.Pose(0,0,0,pulse,pulse);props.heartR.Pose(0,0,0,pulse,pulse);
@@ -147,10 +194,10 @@ namespace Phoebe
             props.tongue.Show(oneEye);props.lips.Show(kiss&&age<1.1f);
             props.tongue.Pose(0,0,0,1,.90f+.12f*Sin(age*14));
             props.yawn.Show(o);props.yawn.Pose(0,0,0,.8f+.15f*lift,.64f+.36f*lift);
-            props.worry.Show(dizzy);props.smirk.Show(shy||tease&&!oneEye);
+            props.worry.Show(dizzy);props.smirk.Show(tease&&!oneEye);
             grin.Show(smile);grin.Pose(0,0,0,1,.94f+.06f*Sin(age*10));
             open.Show(false);pout.Show(false);
-            mouth.Show(!smile&&!dizzy&&!o&&!tease&&!kiss&&!shy);
+            mouth.Show(!smile&&!dizzy&&!o&&!tease&&!kiss&&cover<.93f);
         }
     }
 }
