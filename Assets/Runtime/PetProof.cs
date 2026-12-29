@@ -7,11 +7,91 @@ namespace Phoebe
     public static class PetProof
     {
         [MenuItem("Phoebe/Check Motion")]
-        public static void CheckMotion()
+        public static void CheckMotion()=>RunCheck(Verify);
+        [MenuItem("Phoebe/Check Hero Landing")]
+        public static void CheckHeroLanding()=>RunCheck(VerifyHeroLanding);
+        static void RunCheck(System.Action check)
         {
             var state=Random.state;
-            try { Random.InitState(99); Verify(); }
+            try { Random.InitState(99); check(); }
             finally { Random.state=state; }
+        }
+        static void VerifyHeroLanding()
+        {
+            PetMotor pet=null;
+            int ready=0,impact=0;
+            void start(float zoom=1)
+            {
+                ready=impact=0;
+                pet=new PetMotor(new DesktopSurfaces(false),zoom,mark=>{
+                    if(mark=="ready")ready++;
+                    if(mark=="impact")impact++;
+                });
+                pet.Command(1);
+            }
+            void require(bool ok,string message)
+            {
+                if(!ok)throw new System.Exception($"Hero landing ({pet.Zoom}x, {pet.Action}): {message}");
+            }
+            void hold(Vector2 feet,int frames)
+            {
+                for(int i=0;i<frames;i++)pet.Drag(feet,.02f);
+            }
+            void advance(int frames)
+            {
+                for(int i=0;i<frames;i++)pet.Tick(.02f);
+            }
+            void wait(Act act)
+            {
+                for(int i=0;i<60&&pet.Action!=act;i++)advance(1);
+                require(pet.Action==act,"expected "+act);
+            }
+            // At 75% use a window ledge, where the floor would give a false positive.
+            foreach(float zoom in new[]{.75f,1f,1.25f})
+            {
+                bool ledge=zoom==.75f;
+                float y=ledge?420:640;
+                var point=new Vector2(ledge?350:950,y-260*zoom);
+                start(zoom);
+                hold(point+Vector2.up,50);pet.Drop();
+                require(ready==0&&pet.Action==Act.Drop,"one pixel below minimum drop");
+                wait(Act.Landing);require(pet.Feet.y==y&&impact==0,"ordinary landing on first surface");
+
+                start(zoom);
+                hold(point,35);require(ready==0,"ready before 0.72 s");
+                hold(point,1);require(ready==1&&pet.Held,"ready at 0.72 s");
+                hold(point,30);pet.Drop();
+                require(pet.Action==Act.HeroDive&&ready==1&&impact==0,"one cue, no airborne impact");
+                wait(Act.HeroLand);
+                require(pet.Feet.y==y&&pet.OnFloor!=ledge&&impact==1,"impact on first surface");
+                advance(90);
+                require(pet.Action==Act.HeroLand&&Mathf.Abs(pet.Progress-1.8f/1.82f)<.0001f,"1.82 s pose");
+                advance(2);require(pet.Action==Act.Idle&&impact==1&&ready==1,"recover once");
+            }
+            var high=new Vector2(950,220);
+            start();hold(high,35);pet.Drop();
+            require(ready==0&&pet.Action==Act.Drop,"quick release from height");
+            wait(Act.Landing);require(impact==0,"ordinary high fall");
+
+            start();hold(high,40);hold(high+Vector2.left*20,1);pet.Drop();
+            require(ready==1&&pet.Action==Act.Drop,"moving while held resets charge");
+            wait(Act.Landing);require(impact==0,"release without settling again");
+
+            start();hold(high,40);pet.Drop();advance(5);
+            require(pet.Action==Act.HeroDive,"dive before re-grab");
+            hold(high,1);pet.Drop();
+            require(ready==1&&pet.Action==Act.Drop,"re-grab clears charge");
+            wait(Act.Idle);require(impact==0,"interrupted dive");
+
+            start();hold(high,40);pet.Drop();advance(5);pet.Command(5);
+            require(pet.Action==Act.Drop,"menu interrupts dive");
+            wait(Act.Wave);require(impact==0&&pet.Feet.y==640,"queued wave after landing");
+
+            start();hold(high,40);
+            foreach(int x in new[]{820,950,820})hold(new Vector2(x,220),1);
+            pet.Drop();wait(Act.Dizzy);
+            require(ready==1&&impact==0,"shake takes priority");
+            Debug.Log("PET HERO LANDING TESTS PASSED");
         }
         static void Verify()
         {
@@ -168,6 +248,7 @@ namespace Phoebe
             wait(Act.Pounce,2);wait(Act.Idle,5);require(!test.Chasing,"release pointer");
             test.Command(34);test.Drag(new Vector2(303,387));test.Drop();
             wait(Act.Idle,2);require(test.Action==Act.Idle,"interrupted run");
+            VerifyHeroLanding();
             Debug.Log("PET TOUCH, PURSUIT AND DAILY ACTIONS PASSED");
             Debug.Log("PET PROFILES AND GESTURES PASSED");
             Debug.Log("PET MOOD AND VISIT TESTS PASSED");

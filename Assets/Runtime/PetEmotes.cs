@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Phoebe
 {
     // Root coordinates are fixed to the portrait, independent of the actor's facing.
-    internal sealed class PetEmotes : System.IDisposable
+    internal sealed partial class PetEmotes : System.IDisposable
     {
         enum Mark { Heart, Spark, Zed, Dust, Bang, Kiss, OrbitStar, Note, Duet, Puff }
 
@@ -98,6 +98,19 @@ namespace Phoebe
                         Add(Mark.Spark, s * 92, 46, s * 23, 23, 30, lag, .82f, -12 * s);
                         Add(Mark.Spark, s * 70, 86, s * 12, 20, 17, lag + .14f, .64f, 10 * s);
                         Add(Mark.Spark, s * 99, 20, s * 25, 9, 12, lag + .24f, .52f);
+                    }
+                    break;
+                case "ready":
+                    Add(Mark.Spark, 82, 61, 10, 12, 28, 0, .55f, -15);
+                    Add(Mark.Spark, 100, 52, 8, 12, 14, .085f, .52f);
+                    break;
+                case "impact":
+                    for(int s=-1;s<=1;s+=2)
+                    {
+                        Add(Mark.Dust,s*38,-110,s*54,11,27,0,.43f);
+                        Add(Mark.Dust,s*54,-111,s*62,6,17,.045f,.42f);
+                        Add(Mark.Spark,s*43,-102,s*52,47,22,.035f,.54f,-18*s);
+                        Add(Mark.Spark,s*56,-102,s*65,23,13,.085f,.46f,10*s);
                     }
                     break;
                 case "land":

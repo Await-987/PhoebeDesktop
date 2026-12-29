@@ -164,8 +164,8 @@ namespace Phoebe
             float arc=Sin(PI*turn),width=Cos(PI*turn);
             props.page.Show(Abs(width)>.075f&&opened>.98f);
             props.page.Pose(0,0,-11*arc,width,1+.16f*arc);
-            leftArm.SupportBook(CoatPoint(props.book,230,788),lift,opened);
-            rightArm.SupportBook(CoatPoint(props.book,640,788-19*arc),lift,opened);
+            leftArm.SupportBook(CoatPoint(props.book,230,813),lift,opened);
+            rightArm.SupportBook(CoatPoint(props.book,640,813-19*arc),lift,opened);
         }
     }
 }

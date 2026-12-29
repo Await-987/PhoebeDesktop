@@ -30,6 +30,10 @@ namespace Phoebe
         float duration=1, nextSleep, surveyTime, arcHeight, walkSpeed, nextAccent;
         float shakeAnchor, shakeWindow;
         int reversals, shakeSign;
+        const float HeroHeight=260, HeroHold=.72f;
+        Vector2 hoverAnchor;
+        float hoverTime;
+        bool heroReady;
         Vector2 start, end;
         float margin=>84*Zoom;
         float topLimit=>Bounds.yMin+209*Zoom;
@@ -59,6 +63,7 @@ namespace Phoebe
                 case Act.Love:case Act.Nuzzle:emit("love");break;
                 case Act.Pout:case Act.Lift:emit("surprise");break;
                 case Act.Landing:emit("land");break;
+                case Act.HeroLand:emit("impact");break;
                 case Act.Dizzy:emit("dizzy");break;
                 case Act.Kiss:nextAccent=.95f;break;
                 case Act.Sneeze:nextAccent=1.03f;break;
@@ -107,7 +112,7 @@ namespace Phoebe
                     }
                 }
             }
-            if(Action==Act.Climb||Action==Act.Jump||Action==Act.Vault||Action==Act.Drop)return;
+            if(Action==Act.Climb||Action==Act.Jump||Action==Act.Vault||Dropping)return;
             if(!OnFloor)
             {
                 if(!Find(floor,out var live)){Fall();return;}
@@ -142,6 +147,7 @@ namespace Phoebe
                 CancelVisit();ClearLine();Mind.Postpone(35);
                 intro=false;approaching=false;floor=IntPtr.Zero;Begin(Act.Lift,1);
                 shakeAnchor=point.x;shakeWindow=0;shakeSign=reversals=0;
+                hoverAnchor=Constrain(point);hoverTime=0;heroReady=false;
             }
             Feet=Constrain(point);
             if((shakeWindow-=dt)<=0)shakeSign=reversals=0;
@@ -151,27 +157,53 @@ namespace Phoebe
                 if(shakeSign!=0&&direction!=shakeSign)reversals++;
                 shakeSign=direction;shakeWindow=.48f;shakeAnchor=Feet.x;
             }
+            // Tick is suspended during a drag. Arm only after holding still,
+            // and measure the free space above the first real landing surface.
+            if((Feet-hoverAnchor).sqrMagnitude>144*Zoom*Zoom)
+            {
+                hoverAnchor=Feet;hoverTime=0;heroReady=false;
+            }
+            else if(hoverTime<HeroHold&&reversals<2)
+            {
+                hoverTime+=Clamp(dt,0,.06f);
+                if(hoverTime+.00001f>=HeroHold)
+                {
+                    hoverTime=HeroHold;
+                    Scan();
+                    heroReady=DropTarget(false,out _)-Feet.y>=HeroHeight*Zoom;
+                    if(heroReady)emit("ready");
+                }
+            }
         }
         internal void Drop()
         {
             if(!Held)return;
             if(reversals>=2)commandOnLanding=22;
-            Scan();Fall();
+            Scan();Fall(hero:heroReady&&reversals<2);
+            heroReady=false;
         }
-        bool Grounded=>Action!=Act.Climb&&Action!=Act.Jump&&Action!=Act.Drop&&Action!=Act.Vault
+        bool Dropping=>Action==Act.Drop||Action==Act.HeroDive;
+        bool Grounded=>Action!=Act.Climb&&Action!=Act.Jump&&!Dropping&&Action!=Act.Vault
                        &&Action!=Act.WindUp&&!Held&&!Floating;
-        void Fall(bool toGround=false)
+        float DropTarget(bool toGround,out IntPtr target)
+        {
+            float y=Bounds.yMax;
+            target=IntPtr.Zero;
+            if(!toGround)
+                foreach(var ledge in surfaces.Ledges)
+                    if(Feet.x>=ledge.Left+margin&&Feet.x<=ledge.Right-margin&&Feet.y<=ledge.Top+14*Zoom&&ledge.Top<y)
+                    {target=ledge.Id;y=ledge.Top;}
+            return y;
+        }
+        void Fall(bool toGround=false,bool hero=false)
         {
             if(commandOnLanding==42&&approaching)commandOnLanding=0;
             if(Visiting)CancelVisit();
             approaching=false;floor=goal=IntPtr.Zero;
             start=Feet=Constrain(Feet);
-            end=new Vector2(Feet.x,Bounds.yMax);
-            if(!toGround)
-                foreach(var ledge in surfaces.Ledges)
-                    if(Feet.x>=ledge.Left+margin&&Feet.x<=ledge.Right-margin&&Feet.y<=ledge.Top+14*Zoom&&ledge.Top<end.y)
-                    {goal=ledge.Id;end.y=ledge.Top;}
-            Begin(Act.Drop,Max(.06f,Sqrt(Max(0,end.y-start.y)/(1290*Zoom))));
+            end=new Vector2(Feet.x,DropTarget(toGround,out goal));
+            bool dive=hero&&end.y-start.y>=HeroHeight*Zoom&&commandOnLanding==0;
+            Begin(dive?Act.HeroDive:Act.Drop,Max(.06f,Sqrt(Max(0,end.y-start.y)/(1290*Zoom))));
         }
         void Land()
         {
@@ -182,7 +214,9 @@ namespace Phoebe
                 {Fall();return;}
                 Feet=new Vector2(Feet.x,support.Top);
             }
-            Begin(Act.Landing,.28f);
+            if(Action==Act.HeroDive&&Feet.y-start.y>=HeroHeight*Zoom&&commandOnLanding==0&&!requested)
+                Begin(Act.HeroLand,1.82f);
+            else Begin(Act.Landing,.28f);
         }
 
         void Bounce(bool down)
@@ -433,7 +467,7 @@ namespace Phoebe
                 case Act.Jump:case Act.Vault:
                     Feet=Vector2.Lerp(start,end,p)+Vector2.down*(arcHeight*p*(1-p));
                     break;
-                case Act.Drop:Feet=Vector2.Lerp(start,end,p*p);break;
+                case Act.Drop:case Act.HeroDive:Feet=Vector2.Lerp(start,end,p*p);break;
                 case Act.Hide:
                     if(overBody&&p>.2f&&p<.43f)Age=duration*.43f;
                     else if(overBody&&p>.69f&&p<.82f){Begin(Act.Shy,2.75f);return;}
@@ -478,10 +512,10 @@ namespace Phoebe
             {
                 case Act.Climb:PullUp();break;
                 case Act.WindUp:Leap(false);break;
-                case Act.Jump:case Act.Vault:case Act.Drop:
+                case Act.Jump:case Act.Vault:case Act.Drop:case Act.HeroDive:
                     if(approaching){ScaleEdge();break;}
                     Land();break;
-                case Act.Walk:case Act.Landing:
+                case Act.Walk:case Act.Landing:case Act.HeroLand:
                     if(approaching){ScaleEdge();break;}
                     if(commandOnLanding!=0){Command(commandOnLanding);break;}
                     if(stumble){Begin(Act.Tumble,3.2f);break;}

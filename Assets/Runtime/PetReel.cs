@@ -51,10 +51,13 @@ namespace Phoebe
         }
 
         // Inspect the full pickup and release as well as the steady reading pose.
-        public static void CaptureReading()
+        public static void CaptureReading()=>CaptureSolo(false);
+        public static void CaptureLanding()=>CaptureSolo(true);
+        static void CaptureSolo(bool landing)
         {
-            const int width=448,height=544,fps=24;
-            var folder=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-readBaseline")>=0?
+            int width=landing?576:448,height=landing?984:544,fps=landing?30:24;
+            bool right=landing&&System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-rightLanding")>=0;
+            var folder=landing?(right?"LandingRight":"Landing"):System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-readBaseline")>=0?
                 "ReadBefore":"ReadAfter";
             var path=Path.GetFullPath(Path.Combine(Application.dataPath,"../Build",folder));
             Directory.CreateDirectory(path);
@@ -63,21 +66,40 @@ namespace Phoebe
             var state=Random.state;
             var frame=new RenderTexture(width,height,24,RenderTextureFormat.ARGB32);
             var pixels=new Texture2D(width,height,TextureFormat.RGBA32,false);
-            var rig=new PhoebeRig(InScene(scene,"Reading").transform);
-            var camera=InScene(scene,"Book camera").AddComponent<Camera>();
+            var root=InScene(scene,folder).transform;
+            var rig=new PhoebeRig(root);
+            var fx=landing?new PetEmotes(root):null;
+            var camera=InScene(scene,"Solo camera").AddComponent<Camera>();
             try
             {
                 Random.InitState(535);
                 camera.enabled=false;camera.scene=scene;
                 camera.targetTexture=frame;camera.orthographic=true;
-                camera.orthographicSize=119;camera.aspect=(float)width/height;
-                camera.transform.position=new Vector3(0,-13,-20);
+                camera.orthographicSize=landing?284:119;camera.aspect=(float)width/height;
+                camera.transform.position=new Vector3(0,landing?138:-13,-20);
                 camera.clearFlags=CameraClearFlags.SolidColor;camera.allowHDR=camera.allowMSAA=false;
                 camera.backgroundColor=new Color32(245,241,255,255);
-                for(int i=0;i<180;i++)
+                var motor=landing?new PetMotor(new DesktopSurfaces(false),1,fx.Burst):null;
+                motor?.Command(1);
+                fx?.Tick(2); // Finish the initial wave before picking her up.
+                if(right)motor.Command(29);
+                for(int i=0;i<(landing?116:180);i++)
                 {
                     float t=i/(float)fps;
-                    rig.Draw(Act.Read,t,t/7.5f,-1,0,Vector2.zero,1f/fps);
+                    if(landing)
+                    {
+                        const float dt=1f/30;
+                        if(i<36)motor.Drag(new Vector2(950,360),dt);
+                        else
+                        {
+                            if(i==36)motor.Drop();
+                            motor.Tick(dt);
+                        }
+                        root.position=Vector3.up*(motor.Bounds.yMax-motor.Feet.y);
+                        rig.Draw(motor.Action,motor.Age,motor.Progress,motor.Facing,motor.SpeedY,Vector2.zero,dt);
+                        fx.Tick(dt);
+                    }
+                    else rig.Draw(Act.Read,t,t/7.5f,-1,0,Vector2.zero,1f/fps);
                     camera.Render();RenderTexture.active=frame;
                     pixels.ReadPixels(new Rect(0,0,width,height),0,0,false);
                     File.WriteAllBytes(Path.Combine(path,i.ToString("D3")+".png"),pixels.EncodeToPNG());
@@ -85,6 +107,7 @@ namespace Phoebe
                 rig.Draw(Act.Idle,0,0,-1,0,Vector2.zero,1f/fps);
                 rig.VerifyRest();
                 rig.CheckArms();
+                if(landing)rig.CheckLanding();
                 PetProof.CheckMotion();
             }
             finally
@@ -92,6 +115,7 @@ namespace Phoebe
                 Random.state=state;
                 RenderTexture.active=prev;camera.targetTexture=null;
                 EditorSceneManager.ClosePreviewScene(scene);rig.ReleaseReelSprites();
+                fx?.ReleaseReelSprites();
                 Object.DestroyImmediate(pixels);frame.Release();Object.DestroyImmediate(frame);
             }
         }
@@ -263,8 +287,58 @@ namespace Phoebe
         }
     }
 
+    internal sealed partial class PetEmotes
+    {
+        internal void ReleaseReelSprites()
+        {
+            foreach(var sprite in art)Object.DestroyImmediate(sprite);
+            Object.DestroyImmediate(atlas);
+        }
+    }
     internal sealed partial class PhoebeRig
     {
+        internal void CheckLanding()
+        {
+            const float dt=1f/60;
+            int checks=0;
+            foreach(int direction in new[]{-1,1})
+            {
+                float sign=-direction;
+                var arm=direction<0?leftArm:rightArm;
+                for(int frame=-27;frame<110;frame++)
+                {
+                    bool flying=frame<0;
+                    float t=frame*dt;
+                    Draw(flying?Act.HeroDive:Act.HeroLand,flying?t+.45f:t,
+                        flying?1+t/.45f:t/1.82f,direction,flying?1000:0,Vector2.zero,dt);
+                    if(leftArm.Active==handL.t.gameObject.activeSelf||rightArm.Active==handR.t.gameObject.activeSelf||
+                       knee.t.gameObject.activeInHierarchy==l.t.gameObject.activeInHierarchy||
+                       strideBoot.t.gameObject.activeInHierarchy==r.t.gameObject.activeInHierarchy)
+                        throw new System.Exception($"Duplicated or missing limb at {t}");
+                    if(!flying&&t<=.98f)
+                    {
+                        var fist=front.t.InverseTransformPoint(coat.t.TransformPoint(arm.Position.x-435,850-arm.Position.y,0));
+                        if(!arm.Active||Mathf.Abs(fist.x+31*sign)>1||Mathf.Abs(fist.y-50)>1||
+                           Mathf.Abs(front.t.InverseTransformPoint(knee.t.position).y)>1||
+                           Mathf.Abs(front.t.InverseTransformPoint(strideBoot.t.position).y)>1)
+                            throw new System.Exception($"Lost three-point contact at {t}, fist {fist}");
+                    }
+                    if(!flying&&knee.t.gameObject.activeInHierarchy)
+                    {
+                        var toe=front.t.InverseTransformPoint(knee.t.TransformPoint(-164,10,0));
+                        if(toe.y< -1)throw new System.Exception($"Rear toe below ground at {t}");
+                    }
+                    checks++;
+                }
+                foreach(var action in new[]{Act.HeroDive,Act.HeroLand})
+                {
+                    Draw(action,.28f,.83f,direction,0,Vector2.zero,dt);
+                    Draw(Act.Idle,0,0,direction,0,Vector2.zero,dt);
+                    VerifyRest();
+                }
+            }
+            Debug.Log($"PET THREE-POINT STANCE AND RECOVERY PASSED: {checks} frames");
+        }
         internal void CheckArms()
         {
             var clips=new (Act action,float duration)[]{
@@ -309,12 +383,13 @@ namespace Phoebe
             if(!front.t.gameObject.activeSelf||!handL.t.gameObject.activeInHierarchy||
                 !handR.t.gameObject.activeInHierarchy||!brows.t.gameObject.activeInHierarchy||
                 ledgeMask&&ledgeMask.enabled||pastime!=null&&pastime.root.t.gameObject.activeSelf||
-                props.book.t.gameObject.activeSelf)
+                props.book.t.gameObject.activeSelf||landing!=null&&landing.t.gameObject.activeSelf||
+                !l.t.gameObject.activeSelf||!r.t.gameObject.activeSelf)
                 throw new System.Exception("A hand, face or the window mask was not reset.");
             foreach(var ink in front.t.GetComponentsInChildren<SpriteRenderer>())
             {
                 string n=ink.sprite.name;
-                if(n=="grasp"||n=="openMitt"||n=="armBand"||n=="armEnd"||n=="mitt"||n=="quilt"||n=="teardrop")
+                if(n=="grasp"||n=="openMitt"||n=="armBand"||n=="armEnd"||n=="mitt"||n=="quilt"||n=="teardrop"||n=="focus")
                     throw new System.Exception("Extra layer after interruption: "+n);
             }
         }

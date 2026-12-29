@@ -8,7 +8,8 @@ namespace Phoebe
     internal enum Act { Idle, Walk, WindUp, Jump, Drop, Landing, Climb, Vault, Wave, Love, Pout, Doze, Sit, Look, Lift, Spin,
                         Invite, Nuzzle, Sulk, Peek, Kiss, Shy, Dizzy, Stretch, Tease, Read, Dance, Sneeze,
                         GuardHat, Rub, Cheek, HighFive, Tumble, Pounce, Catch, Yawn,
-                        Tea, Cookie, Butterfly, Hug, Gift, Hide, Blanket, Doubt, Tears, Proud, Giggle }
+                        Tea, Cookie, Butterfly, Hug, Gift, Hide, Blanket, Doubt, Tears, Proud, Giggle,
+                        HeroDive, HeroLand }
 
     // Art coordinates on the 880 x 1090 design sheet, feet at y=1080.
     internal sealed partial class PhoebeRig : IDisposable
@@ -43,6 +44,8 @@ namespace Phoebe
             }
         }
 
+        // Leave two adjacent inks between coat and chin for the planted arm.
+        static int InkOrder(int layer)=>layer<8?layer:layer+2;
         Bone Part(Bone parent,string key,float px,float py,int z=0,float dx=0,float dy=0,bool mirror=false)
         {
             var b=new Bone { origin = new Vector2(px,py), mirror=mirror };
@@ -56,7 +59,7 @@ namespace Phoebe
                 var a=sheet[key];
                 var sr=new GameObject("Ink").AddComponent<SpriteRenderer>();
                 sr.transform.SetParent(b.t,false);
-                sr.sprite=a.sprite;sr.sortingOrder=z;
+                sr.sprite=a.sprite;sr.sortingOrder=InkOrder(z);
                 sr.transform.localPosition=new Vector3(a.center.x-px,py-a.center.y,0);
             }
             return b;
@@ -140,7 +143,8 @@ namespace Phoebe
                 if(TouchPose(previousAct))ResetTouch();
                 if(previousAct>=Act.Tumble&&previousAct<=Act.Yawn)ResetMischief();
                 if(previousAct>=Act.Tea&&previousAct<=Act.Gift)ResetPastime();
-                if(previousAct>=Act.Hide)ResetExtra();
+                if(previousAct>=Act.Hide&&previousAct<=Act.Giggle)ResetExtra();
+                if(HeroPose(previousAct)&&!HeroPose(act))ResetHero();
                 gestureRight=flip;
             }
             if(act==Act.Cheek||act==Act.HighFive)gestureRight=flip;
@@ -220,6 +224,11 @@ namespace Phoebe
                 return;
             }
             bool special=props.Prepare(this,act);
+            if(HeroPose(act))
+            {
+                DrawHero(act==Act.HeroDive,age,progress,blink,drift,breath);
+                return;
+            }
             if(special)
             {
                 DrawGesture(act,age,progress,hold,blink,drift,breath);
@@ -271,12 +280,12 @@ namespace Phoebe
             if(TouchPose(act))DrawTouch(act,age,progress,hold,blink,drift,breath);
             else if(act>=Act.Tumble&&act<=Act.Yawn)DrawMischief(act,age,progress,hold,blink,drift,breath);
             else if(act>=Act.Tea&&act<=Act.Gift)DrawPastime(act,age,progress,hold,blink,drift,breath);
-            else if(act>=Act.Hide)DrawExtra(act,age,progress,hold,blink,drift,breath);
+            else if(act>=Act.Hide&&act<=Act.Giggle)DrawExtra(act,age,progress,hold,blink,drift,breath);
         }
         static bool TouchPose(Act a)=>a==Act.Lift||a>=Act.GuardHat&&a<=Act.HighFive;
         internal void Speak(float opening)
         {
-            if(opening<0||!front.t.gameObject.activeSelf)return;
+            if(opening<0||!front.t.gameObject.activeSelf||HeroPose(previousAct))return;
             // Leave custom mouth artwork (kisses, tongue, snacks, yawn) intact.
             if(previousAct==Act.Tea||previousAct==Act.Cookie||previousAct==Act.Blanket||
                 previousAct==Act.Doze||previousAct==Act.Doubt||previousAct==Act.Yawn||

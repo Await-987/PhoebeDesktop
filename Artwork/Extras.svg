@@ -29,5 +29,32 @@
 <g id="piece-plead"><path d="M228 465Q278 463 330 422M518 422Q573 466 625 463" stroke-width="19"/></g>
 <g id="piece-flatLip"><path d="M395 594L452 594" stroke="#913b49" stroke-width="12"/></g>
 <g id="piece-arch"><path d="M225 447Q266 413 346 435M518 423Q578 372 631 419" stroke-width="19"/></g>
+<!-- The far boot folds sideways under the coat. Both poses share the same
+     floor at y=1080. Origins sit on the knee and the forward ankle. -->
+<g id="piece-kneel">
+<path d="M372 953Q405 1001 378 1044Q366 1075 324 1072L184 1069Q151 1068 155 1032L163 1005Q166 979 196 979L266 980L302 924Z" fill="#ffeddb"/>
+<path d="M277 978Q250 1014 272 1071L184 1069Q151 1068 155 1032L163 1005Q166 979 196 979Z" fill="#fff"/>
+<path d="M231 980Q212 1018 227 1068"/>
+<path d="M190 980Q181 1029 199 1069H178Q151 1068 155 1032L163 1005Q166 979 190 980Z" fill="#423634"/>
+<path d="M300 1038Q320 1056 345 1045" stroke="#f6bcb0" stroke-width="10"/>
+</g>
+<g id="piece-stride">
+<path d="M511 938L568 882Q612 834 647 892L709 1016L621 1051L581 973Q539 998 511 994Z" fill="#ffeddb"/>
+<path d="M579 969Q602 956 609 944" stroke-width="13"/>
+<path d="M589 979Q617 953 669 937L709 1016L720 1065L624 1068Z" fill="#fff"/>
+<path d="M605 1012Q644 982 685 975"/>
+<path d="M617 1042Q643 1032 661 1030Q676 1005 717 1019Q744 1031 740 1057Q736 1074 708 1072L635 1072Q619 1072 617 1042Z" fill="#423634"/>
+<path d="M697 1033L710 1035" stroke="#806a5f" stroke-width="8"/>
+</g>
+<g id="piece-focus"><path d="M224 439Q266 409 355 461M499 461Q584 411 631 435" stroke-width="22"/></g>
+<g id="piece-shock">
+<path d="M285 555C81 548 87 496 335 485M537 486C785 496 799 548 594 555" stroke="#3982db" stroke-width="23"/>
+<path d="M297 555C85 542 93 497 338 486M533 486C781 495 787 542 577 555" stroke="#9cf4ff" stroke-width="14"/>
+<path d="M276 552Q120 537 152 512M604 552Q760 537 728 512" stroke="#fff" stroke-width="8"/>
+</g>
+<g id="piece-streak">
+<path d="M441 560Q422 558 440 315Q455 558 441 560Z" fill="#abedff" stroke="#78b8f5" stroke-width="6"/>
+<path d="M440 542V426" stroke="white" stroke-width="7"/>
+</g>
 </defs>
 </svg>
