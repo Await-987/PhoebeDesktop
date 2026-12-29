@@ -7,51 +7,15 @@ namespace Phoebe
     {
         PastimeKit pastime;
 
-        // The palm stays on the moving prop. Stretch the two sleeve pieces
-        // between shoulder, elbow and wrist, leaving the mitten undistorted.
-        sealed class HoldingArm
-        {
-            readonly Bone upper, lower, palm;
-            readonly bool right;
-            internal HoldingArm(PhoebeRig rig, Bone root, bool right)
-            {
-                this.right = right;
-                upper = rig.Part(root,"upperSleeve",338,690,6,right?217:0,0,right);
-                lower = rig.Part(root,"forearm",280,760,17,0,0,right);
-                palm = rig.Part(root,"glove",280,883,16,0,0,right);
-            }
-
-            internal void Reach(Vector2 goal,float lift,bool perch=false)
-            {
-                upper.Show(lift>0); lower.Show(lift>0); palm.Show(lift>0);
-                if(lift<=0)return;
-                Vector2 rest=new Vector2(right?635:258,893);
-                Vector2 wrist=Vector2.Lerp(rest,goal,lift);
-                Vector2 start=new Vector2(right?555:338,690);
-                Vector2 bent=perch ? new Vector2(668,692) :
-                    new Vector2(right?609:270,Clamp(goal.y+72,737,804));
-                Vector2 elbow=Vector2.Lerp(new Vector2(right?608:285,784),bent,lift);
-                elbow.x+=(right?1:-1)*29*Sin(PI*lift);
-                Vector2 arm=elbow-start, fore=wrist-elbow;
-                float angle=Atan2(fore.x,fore.y)*Rad2Deg;
-                upper.Pose(Atan2(arm.x,arm.y)*Rad2Deg,0,0,1,arm.magnitude/99);
-                lower.Pose(angle,elbow.x-280,elbow.y-760,1,Max(.51f,(fore.magnitude-27)/90));
-                palm.Pose(angle,wrist.x-280,wrist.y-883);
-            }
-        }
-
         sealed class PastimeKit
         {
             internal readonly Bone root, item, cup, steamL, steamR, cookie, bitten,
                 butterfly, wingL, wingR, toy, flowers, shineL, shineR;
             internal readonly Bone[] crumbs=new Bone[3];
-            internal readonly HoldingArm left, right;
             internal PastimeKit(PhoebeRig rig)
             {
                 root=rig.Part(rig.coat,"Pastimes",435,850);
                 item=rig.Part(root,"Offering",435,750);
-                left=new HoldingArm(rig,root,false);
-                right=new HoldingArm(rig,root,true);
                 cup=rig.Part(item,"teaCup",435,750,14);
                 steamL=rig.Part(cup,"wisp",435,660,13,-48);
                 steamR=rig.Part(cup,"wisp",435,660,13,46,0,true);
@@ -132,15 +96,15 @@ namespace Phoebe
             }
             else if(snack)
             {
-                dx=16*bite-17*(1-bite); dy=6-98*bite+4*chew;
-                angle=-12+8*Sin(age*4)+11*bite;
+                dx=4+3*bite; dy=6-98*bite+4*chew;
+                angle=-5+5*Sin(age*4)+6*bite;
                 gripX=57; gripY=43;
             }
             else if(hug)
             {
                 dx=19*rock; dy=55-33*squeeze;
                 angle=rock*7; wide=1-.105f*squeeze; tall=1+.036f*squeeze;
-                gripX=108-27*squeeze; gripY=49;
+                gripX=95-13*squeeze; gripY=42;
             }
             else if(gift)
             {
@@ -156,19 +120,23 @@ namespace Phoebe
             p.bitten.Show(snack&&age>=1.36f);
             p.toy.Show(hug);
             p.flowers.Show(gift);
-            float arm=reach>.01f?reach:0;
-            handL.Show(chase||arm==0);
-            handR.Show(chase?lift<=0:arm==0);
             if(chase)
             {
-                p.left.Reach(Vector2.zero,0);
-                p.right.Reach(perchHand,lift,true);
+                // The forearm swings out in an arc before turning toward the butterfly.
+                rightArm.Reach(perchHand,new Vector2(672,704),lift,true,true);
                 handL.Pose(-14*lift+breath*4);
             }
             else
             {
-                p.left.Reach(p.Grip(-gripX,gripY),arm);
-                p.right.Reach(p.Grip(gripX,gripY),arm);
+                // Follow both sockets as the object tilts. As the drink rises,
+                // draw the elbows out, and keep the palms clear of both cuffs.
+                float elbowX=tea?219+7*sip:hug?235:snack?264:255;
+                float elbowY=tea?776+10*sip:hug?761:snack?791-4*bite:781;
+                var socketL=p.Grip(-gripX,gripY);
+                var socketR=p.Grip(gripX,gripY);
+                float grip=SmoothStep(0,1,reach);
+                leftArm.Reach(socketL,new Vector2(elbowX,elbowY),grip);
+                rightArm.Reach(socketR,new Vector2(880-elbowX,elbowY),grip);
             }
 
             p.butterfly.Show(chase);

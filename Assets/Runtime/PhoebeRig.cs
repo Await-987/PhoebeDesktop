@@ -105,6 +105,7 @@ namespace Phoebe
 
             leftSide=new SideView(this,false);
             rightSide=new SideView(this,true);
+            leftArm=new Arm(this,false);rightArm=new Arm(this,true);
             props=new Props(this);
 
             back=Part(null,"Back",440,1080);
@@ -135,6 +136,7 @@ namespace Phoebe
             // Keep the same reaching hand and turn direction if the cursor crosses her mid-action.
             if(act!=previousAct)
             {
+                leftArm.Lower();rightArm.Lower();
                 if(TouchPose(previousAct))ResetTouch();
                 if(previousAct>=Act.Tumble&&previousAct<=Act.Yawn)ResetMischief();
                 if(previousAct>=Act.Tea&&previousAct<=Act.Gift)ResetPastime();

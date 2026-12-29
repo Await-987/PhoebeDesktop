@@ -5,66 +5,29 @@ namespace Phoebe
 {
     internal sealed partial class PhoebeRig
     {
-        // Each arm has an independent elbow. Flipping the whole character would
-        // swap her hairpin and ribbon, so reflect only the sleeve and mitten.
-        sealed class PlayArm
+        void PlayHands(bool right,float reach,float brace,float hug,float squeeze,float cover,bool caught)
         {
-            readonly Bone upper, cuff, palm;
-            readonly bool right;
-
-            internal PlayArm(PhoebeRig rig, bool right)
+            if(cover>0){CoverMouth(right,cover);return;}
+            var arm=right?rightArm:leftArm;
+            float side=right?1:-1;
+            if(caught)
             {
-                this.right=right;
-                upper=rig.Part(rig.coat,"upperSleeve",338,690,6,right?217:0,0,right);
-                cuff=rig.Part(rig.coat,"forearm",280,760,14,0,0,right);
-                palm=rig.Part(rig.coat,"glove",284,886,13,0,0,right);
+                // Reach forward before closing around the pointer. Keep the
+                // palms apart and below the dark collar throughout the squeeze.
+                float close=Clamp01(hug+.78f*reach);
+                Vector2 palm=new Vector2(438+side*(123-62*hug+4*squeeze),803-30*reach-15*hug);
+                arm.Reach(palm,new Vector2(446+side*(225-35*hug),781+18*hug),close);
+                return;
             }
-
-            internal void Show(bool visible)
-            {
-                upper.Show(visible); cuff.Show(visible); palm.Show(visible);
-            }
-
-            internal void Draw(float reach,float brace,float hug,float squeeze,float cover,Vector3 lip)
-            {
-                Show(true);
-                float sign=right?-1:1;
-                float shoulder=right?555:338;
-                float elbow=45+57*reach;
-                float y=783-89*reach;
-                float angle=-21-75*reach;
-                // Sweep the palms down in an arc. The mittens land on either side
-                // of the chin, then the elbows tuck in as she pushes herself up.
-                elbow=Lerp(elbow,114,brace);
-                y=Lerp(y,835,brace);
-                angle=Lerp(angle,52,brace);
-                elbow=Lerp(elbow,55-8*squeeze,hug);
-                y=Lerp(y,775+5*squeeze,hug);
-                angle=Lerp(angle,116+3*squeeze,hug);
-                float x=shoulder-sign*elbow;
-                if(cover>0)
-                {
-                    // The mouth follows the head. Solve backward from the palm,
-                    // offset slightly to keep the top half of the yawn visible.
-                    angle=Lerp(angle,137,cover);
-                    x=Lerp(x,435+lip.x-sign*106,cover)-sign*54*Sin(PI*cover);
-                    y=Lerp(y,850-lip.y+116,cover);
-                }
-                angle*=sign;
-                // Passing through vertical on the way down is the longest reach.
-                y=Min(y,905-126*Cos(angle*Deg2Rad));
-                var delta=new Vector2(x-shoulder,y-690);
-                upper.Pose(Atan2(delta.x,delta.y)*Rad2Deg,0,0,1,Clamp(delta.magnitude/99,.52f,1.66f));
-                cuff.Pose(angle,x-280,y-760);
-                palm.Pose(angle,x+126*Sin(angle*Deg2Rad)-284,y+126*Cos(angle*Deg2Rad)-886);
-            }
+            float lift=Clamp01(reach+brace);
+            float outwards=reach*(1-brace);
+            var elbow=new Vector2(446+side*(210+13*brace),786-69*outwards+43*brace);
+            var target=new Vector2(446+side*(185+123*outwards-74*brace),896-203*outwards+4*brace);
+            arm.Reach(target,elbow,lift,true);
         }
-
-        PlayArm playLeft,playRight;
 
         void ResetMischief()
         {
-            playLeft?.Show(false); playRight?.Show(false);
             handL.Show(true); handR.Show(true);
             props.tiredL.Show(false); props.tiredR.Show(false);
             props.worry.Show(false); props.yawn.Show(false);
@@ -134,15 +97,8 @@ namespace Phoebe
             Shoe(l,-spread-22*feet-24*leap,-17*seat,49*Max(0,feet));
             Shoe(r,spread-22*feet+24*leap,17*seat,49*Max(0,-feet));
 
-            handL.Show(false); handR.Show(false);
-            if(playLeft==null)
-            {
-                playLeft=new PlayArm(this,false);
-                playRight=new PlayArm(this,true);
-            }
-            var lip=cover>0?coat.t.InverseTransformPoint(face.t.TransformPoint(-4,54,0)):Vector3.zero;
-            playLeft.Draw(reach,brace,hug,squeeze,gestureRight?0:cover,lip);
-            playRight.Draw(reach,brace,hug,squeeze,gestureRight?cover:0,lip);
+            PlayHands(false,reach,brace,hug,squeeze,gestureRight?0:cover,caught);
+            PlayHands(true,reach,brace,hug,squeeze,gestureRight?cover:0,caught);
 
             bool flinch=tumble?t>.59f&&t<1.17f:miss&&t>.37f&&t<.68f;
             bool happyNow=laugh>.35f||hug>.57f;

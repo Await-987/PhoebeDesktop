@@ -53,7 +53,7 @@ namespace Phoebe
         public static void CaptureVoices()
         {
             const int side=560,fps=24;
-            var path=Path.GetFullPath(Path.Combine(Application.dataPath,"../Build/VoiceFrames"));
+            var path=Path.GetFullPath(Path.Combine(Application.dataPath,"../Build/VoiceFrames041"));
             Directory.CreateDirectory(path);
             var scene=EditorSceneManager.NewPreviewScene();
             var prev=RenderTexture.active;
@@ -77,7 +77,8 @@ namespace Phoebe
                 for(int i=0;i<states.Length;i++)
                 {
                     var clip=Resources.Load<AudioClip>("Voices/"+PetVoice.Names[i]);
-                    if(!clip||!clip.LoadAudioData())throw new System.Exception("Missing voice "+PetVoice.Names[i]);
+                    if(!clip)continue;
+                    if(!clip.LoadAudioData())throw new System.Exception("Cannot load voice "+PetVoice.Names[i]);
                     float end=start+clip.length+17000f/44100;
                     float peak=0;
                     for(;n/(float)fps<end;n++)
@@ -190,6 +191,15 @@ namespace Phoebe
                     rig.Draw(Act.Idle,0,0,1,0,Vector2.zero,1f/Fps);
                     rig.VerifyRest();
                 }
+                var poses = new[]{ Act.GuardHat,Act.HighFive,Act.Shy,Act.Kiss,Act.Giggle,Act.Yawn,
+                    Act.Catch,Act.Pounce,Act.Tumble,Act.Hug,Act.Tea,Act.Butterfly };
+                var lengths = new[]{1.9f,1.6f,2.75f,2.2f,2.1f,2.35f,1.85f,1.65f,3.2f,4f,4.5f,5f};
+                var markers=new[]{.74f,.48f,1.28f,.69f,.97f,1.1f,.72f,.61f,.89f,1.09f,1.78f,2.18f};
+                for(int i=0;i<poses.Length;i++)rigs[i].Draw(poses[i],markers[i],markers[i]/lengths[i],1,0,Vector2.zero,.02f);
+                camera.Render();RenderTexture.active=frame;
+                pixels.ReadPixels(new Rect(0,0,Width,Height),0,0,false);
+                File.WriteAllBytes(Path.Combine(directory,"Hands.png"),pixels.EncodeToPNG());
+                rigs[0].CheckArms();
             }
             finally
             {
@@ -209,6 +219,37 @@ namespace Phoebe
 
     internal sealed partial class PhoebeRig
     {
+        internal void CheckArms()
+        {
+            var clips=new (Act action,float duration)[]{
+                (Act.GuardHat,1.9f),(Act.Lift,2.4f),(Act.HighFive,1.6f),(Act.Gift,5),
+                (Act.Shy,2.75f),(Act.Kiss,2.2f),(Act.Giggle,2.1f),(Act.Yawn,2.35f),
+                (Act.Tumble,3.2f),(Act.Catch,1.85f),(Act.Pounce,1.65f),(Act.Read,7.5f),
+                (Act.Tea,4.5f),(Act.Butterfly,5),(Act.Hug,4),(Act.Cookie,4)};
+            const float step=1f/60;
+            int frames=0;
+            foreach(var pair in clips)
+            foreach(int side in new[]{-1,1})
+            {
+                float travel=0;
+                for(float age=0;age<pair.duration;age+=step)
+                {
+                    var l=leftArm.Position;var r=rightArm.Position;
+                    bool lActive=leftArm.Active,rActive=rightArm.Active;
+                    Draw(pair.action,age,age/pair.duration,side,0,Vector2.zero,step);
+                    if(leftArm.Active==handL.t.gameObject.activeSelf||rightArm.Active==handR.t.gameObject.activeSelf)
+                        throw new System.Exception("Double or missing hand in "+pair.action);
+                    if(lActive&&leftArm.Active)travel=Mathf.Max(travel,(leftArm.Position-l).magnitude);
+                    if(rActive&&rightArm.Active)travel=Mathf.Max(travel,(rightArm.Position-r).magnitude);
+                    frames++;
+                }
+                if(travel>72)throw new System.Exception($"Arm path {pair.action} moves {travel:0.0} design units in one frame");
+                Draw(pair.action,.51f,.45f,side,0,Vector2.zero,step);
+                Draw(Act.Idle,0,0,side,0,Vector2.zero,step);
+                VerifyRest();
+            }
+            Debug.Log($"PET ARM CONTACT AND INTERRUPTION PASSED: {frames} frames");
+        }
         internal void VerifyRest()
         {
             if(!front.t.gameObject.activeSelf||!handL.t.gameObject.activeInHierarchy||
@@ -218,7 +259,7 @@ namespace Phoebe
             foreach(var ink in front.t.GetComponentsInChildren<SpriteRenderer>())
             {
                 string n=ink.sprite.name;
-                if(n=="glove"||n=="mitt"||n=="forearm"||n=="quilt"||n=="teardrop")
+                if(n=="grasp"||n=="openMitt"||n=="armBand"||n=="armEnd"||n=="mitt"||n=="quilt"||n=="teardrop")
                     throw new System.Exception("Extra layer after interruption: "+n);
             }
         }

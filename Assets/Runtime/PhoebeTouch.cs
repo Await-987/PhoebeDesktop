@@ -5,79 +5,14 @@ namespace Phoebe
 {
     internal sealed partial class PhoebeRig
     {
-        // The two-segment sleeves use the same atlas pieces as the shy pose.
-        // Solve in the coat's unscaled design space so a nod, tilt, or squash
-        // moves the palm with its contact point rather than sliding off the hat.
-        sealed class TouchArm
-        {
-            readonly Bone upper, forearm, glove, sleeve;
-            readonly Vector2 shoulder;
-            readonly float side;
-
-            internal TouchArm(PhoebeRig rig, bool right)
-            {
-                side = right ? 1 : -1;
-                shoulder = new Vector2(right ? 555 : 338, 690);
-                sleeve = right ? rig.handR : rig.handL;
-                upper = rig.Part(rig.coat, "upperSleeve", 338, 690, 6, right ? 217 : 0, 0, right);
-                forearm = rig.Part(rig.coat, "forearm", 280, 760, 14, 0, 0, right);
-                glove = rig.Part(forearm, "glove", 280, 850, 13);
-                Lower();
-            }
-
-            internal void Lower()
-            {
-                upper.Show(false);
-                forearm.Show(false);
-                sleeve.Show(true);
-            }
-
-            internal void Reach(Vector2 target, float lift, float palmScale = 1)
-            {
-                if (lift < .035f) { Lower(); return; }
-                upper.Show(true);
-                forearm.Show(true);
-                sleeve.Show(false);
-
-                // Sweep out past the cheek before extending. The elbow trails
-                // behind the hand, bending outwards once it is above the head.
-                Vector2 to = target - shoulder;
-                float angle = Lerp(.39f, Atan2(side * to.x, to.y), lift);
-                Vector2 ray = new Vector2(side * Sin(angle), Cos(angle));
-                Vector2 bend = new Vector2(-side * Cos(angle), Sin(angle));
-                Vector2 palm = shoulder + ray * Lerp(215, to.magnitude, lift * lift * lift);
-                Vector2 elbow = Vector2.Lerp(shoulder, palm, .5f) + bend * (12 + 62 * lift);
-                Vector2 up = elbow - shoulder;
-                Vector2 down = palm - elbow;
-                upper.Pose(Atan2(up.x, up.y) * Rad2Deg, 0, 0, 1, up.magnitude / 119);
-
-                // Cuff at +90, glove pad at (+4,+36) from the wrist. Stretch
-                // the cloth only, cancelling the inherited scale on the glove.
-                float length = (down.magnitude - 36 * palmScale) / 90;
-                forearm.Pose(Atan2(down.x, down.y) * Rad2Deg,
-                    elbow.x - 280, elbow.y - 760, 1, length);
-                glove.Pose(0, -4 * palmScale, 0, palmScale, palmScale / length);
-            }
-        }
-
-        TouchArm touchLeft, touchRight;
         float? liftedAt;
 
         void ResetTouch()
         {
-            touchLeft?.Lower();
-            touchRight?.Lower();
             wink.Pose();
             props.redL.Show(false);
             props.redR.Show(false);
             liftedAt = null;
-        }
-
-        Vector2 BrimPoint(float x, float y)
-        {
-            var world = hat.t.TransformPoint(x - hat.origin.x, hat.origin.y - y, 0);
-            var local = coat.t.InverseTransformPoint(world);
-            return coat.origin + new Vector2(local.x, -local.y);
         }
 
         void DrawTouch(Act act, float age, float progress, float hold, float blink, float drift, float breath)
@@ -92,12 +27,6 @@ namespace Phoebe
                 age = Max(age, time - liftedAt.Value);
             }
             else liftedAt = null;
-
-            if (touchLeft == null)
-            {
-                touchLeft = new TouchArm(this, false);
-                touchRight = new TouchArm(this, true);
-            }
 
             bool smile = false, shut = false, squeeze = false, startled = false;
             float eyePress = 0;
@@ -120,20 +49,23 @@ namespace Phoebe
                     r.Pose(swingFeet - 1, 0, -8 - 15 * Max(0, -sway));
                 }
                 coat.Pose(breath * .9f - sway * 1.4f, 0, breath * 5 + 8 * tug);
-                face.Pose(1.4f * drift + 2.5f * sway, 0, 23 * reach + 8 * tug);
-                hat.Pose(1.35f * drift - 2.3f * sway, -5 * sway, breath * 6 + 11 * reach + 14 * tug);
+                face.Pose(1.4f * drift + 2.5f * sway, 0, 36 * reach + 9 * tug);
+                hat.Pose(1.35f * drift - 2.3f * sway, -5 * sway, breath * 6 + 65 * reach + 17 * tug);
                 locks.Pose(1.4f * drift - 2 * sway);
-                // These are the two lower corners of piece-hat on Phoebe.svg.
-                touchLeft.Reach(BrimPoint(122, 306), reach);
-                touchRight.Reach(BrimPoint(735, 320), reach);
+                // Bring the brim to her fingertips. The elbows track outside
+                // the cheeks, leaving the shoulders connected below the chin.
+                var left=CoatPoint(hat,121,306)+new Vector2(6,31);
+                var right=CoatPoint(hat,747,321)+new Vector2(-6,31);
+                leftArm.Reach(left,new Vector2(164,left.y+165),reach,true);
+                rightArm.Reach(right,new Vector2(723,right.y+161),reach,true);
                 squeeze = tug > .68f;
                 startled = !squeeze && (carry || age < .52f);
                 smile = guard && age > 1.08f && progress < .88f;
             }
             else
             {
-                if (!five || gestureRight) touchLeft.Lower();
-                if (!five || !gestureRight) touchRight.Lower();
+                if (!five || gestureRight) leftArm.Lower();
+                if (!five || !gestureRight) rightArm.Lower();
                 if (rub)
                 {
                     float nestle = Sin(age * 6.9f) * hold;
@@ -164,9 +96,10 @@ namespace Phoebe
                     float pop = 32 * hit - 15 * bounce;
                     coat.Pose(breath * .9f - side * 4 * reach, side * 12 * reach, 5 * breath - 12 * hit);
                     face.Pose(drift + side * 6 * reach, 0, 9 * bounce);
-                    (gestureRight ? handL : handR).Pose(side * -32 * reach);
-                    var target = new Vector2((gestureRight ? 748 : 145) + side * pop, 504 - pop);
-                    (gestureRight ? touchRight : touchLeft).Reach(target, reach, 1 + .23f * reach + .11f * hit);
+                    (gestureRight ? handL : handR).Pose(side * -17 * reach);
+                    var target=new Vector2((gestureRight?782:110)+side*pop*.55f,531-pop*.58f);
+                    var elbow=new Vector2(gestureRight?697:195,657);
+                    (gestureRight?rightArm:leftArm).Reach(target,elbow,reach,true,true,1+.13f*reach+.065f*hit);
                     smile = age > .34f && age < 1.15f;
                 }
             }

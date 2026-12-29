@@ -1,5 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="1090" viewBox="0 0 880 1090" fill="none" stroke="#210e11" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
 <defs>
+<!-- The sleeve has one uninterrupted outline, with round joints that never elongate. -->
+<g id="piece-armBand"><rect x="390" y="700" width="100" height="100" stroke="none" fill="#fff"/></g>
+<g id="piece-armEnd"><circle cx="440" cy="700" r="50" stroke="none" fill="#fff"/></g>
+<g id="piece-grasp">
+<path fill="#4d2821" stroke="#1a0000" stroke-width="14" d="M406 660C399 687 388 726 418 736Q448 747 463 724Q486 729 486 708Q483 683 471 659Z"/>
+<path stroke="#32100d" stroke-width="7" d="M464 722L468 710"/>
+<path fill="#825044" stroke="none" d="M405 699Q408 714 418 720Q402 717 405 699"/>
+<path fill="#fffefa" stroke-width="13" d="M396 635Q440 643 484 635L485 663Q445 672 395 663Z"/>
+</g>
+<g id="piece-openMitt">
+<path fill="#4d2821" stroke="#1a0000" stroke-width="13" d="M405 657C386 680 380 733 407 746C427 758 468 748 466 714C503 726 513 684 469 672L465 657Z"/>
+<path d="M466 719Q465 710 462 701" stroke="#240907" stroke-width="8"/>
+<path d="M403 721Q403 735 426 736" stroke="#815144" stroke-width="7"/>
+<path fill="#fffefa" stroke-width="13" d="M396 635Q440 643 484 635L485 663Q445 672 395 663Z"/>
+</g>
 <linearGradient id="blanketSky" x1="0" y1="0" x2=".25" y2="1"><stop stop-color="#cabffc"/><stop offset=".55" stop-color="#999ae6"/><stop offset="1" stop-color="#706ac1"/></linearGradient>
 <g id="piece-quilt">
 <path fill="url(#blanketSky)" d="M143 783Q110 683 204 675Q322 681 442 698Q598 671 702 675Q772 696 739 786Q837 916 789 1049Q782 1072 743 1072H128Q80 1070 79 1029Q63 906 143 783Z"/>

@@ -68,7 +68,7 @@ namespace Phoebe
             front.Pose();pawL.Show(false);pawR.Show(false);quilt.Show(false);
             tearL.Show(false);tearR.Show(false);plead.Show(false);arch.Show(false);flatLip.Show(false);
             handL.Show(true);handR.Show(true);brows.Show(true);
-            props.tiredL.Show(false);props.tiredR.Show(false);props.armR.Show(false);
+            props.tiredL.Show(false);props.tiredR.Show(false);
         }
         void DrawExtra(Act act,float age,float progress,float hold,float blink,float drift,float breath)
         {
@@ -94,7 +94,7 @@ namespace Phoebe
                 body.localRotation=Quaternion.identity;
                 front.Pose(0,70*side,depth);
                 face.Pose(4*side+drift,0,14);
-                pawL.Show(duck>.09f);pawR.Show(duck>.09f);
+                pawL.Show(depth>252);pawR.Show(depth>252);
                 pawL.Pose(9,-side*43,243-depth+100*(1-duck));
                 pawR.Pose(-9,-side*43,243-depth+100*(1-duck));
                 eyeL.Pose(0,lookX+side*8,-5+lookY,1,blink);
@@ -133,8 +133,7 @@ namespace Phoebe
             if(proud){handL.Pose(-37*hold);handR.Pose(37*hold);}
             if(laugh)
             {
-                handR.Show(hold<.08f);
-                if(hold>=.08f)props.armR.Raise(hold);else props.armR.Show(false);
+                CoverMouth(true,hold);
             }
         }
     }
