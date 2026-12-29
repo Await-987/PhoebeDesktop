@@ -33,7 +33,7 @@ namespace Phoebe.Editor
             Art("Assets/PhoebeIcon.png",false,512);
             PlayerSettings.productName="Phoebe Desktop";
             PlayerSettings.companyName="Seaside";
-            PlayerSettings.bundleVersion="0.3.2";
+            PlayerSettings.bundleVersion="0.4.0";
             PlayerSettings.colorSpace=ColorSpace.Gamma;
             PlayerSettings.runInBackground=true;
             PlayerSettings.visibleInBackground=true;
@@ -71,8 +71,9 @@ namespace Phoebe.Editor
         public static void BuildWindows()
         {
             PetProof.CheckMotion();
+            bool staged=Array.IndexOf(Environment.GetCommandLineArgs(),"-phoebeStage")>=0;
             var result=BuildPipeline.BuildPlayer(new BuildPlayerOptions {
-                scenes=new[]{SceneFile},locationPathName="Build/Windows/Phoebe.exe",
+                scenes=new[]{SceneFile},locationPathName=staged?"Build/Stage/Windows/Phoebe.exe":"Build/Windows/Phoebe.exe",
                 target=BuildTarget.StandaloneWindows64,options=BuildOptions.None
             });
             if(result.summary.result!=BuildResult.Succeeded)

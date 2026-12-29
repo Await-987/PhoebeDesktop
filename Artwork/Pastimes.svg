@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="880" height="1090" viewBox="0 0 880 1090" fill="none" stroke="#210e11" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<g id="piece-teaCup">
+<path d="M514 712C595 665 612 783 514 780" stroke-width="36"/>
+<path d="M514 712C595 665 612 783 514 780" stroke="#fff6dc" stroke-width="14"/>
+<path fill="#f1b557" stroke-width="12" d="M381 787H489L498 811Q435 825 372 811Z"/>
+<path fill="#fffaf0" d="M325 686Q326 801 434 803Q544 801 545 686Z"/>
+<path fill="#d8e8f9" stroke="none" d="M337 710Q352 758 387 762Q477 787 519 744Q483 810 395 788Q348 773 337 710Z"/>
+<path d="M341 717Q434 744 529 717M364 762Q434 793 506 762" stroke="#396bc3" stroke-width="11"/>
+<ellipse cx="435" cy="686" rx="110" ry="21" fill="#ffefbb" stroke-width="13"/>
+<ellipse cx="435" cy="689" rx="94" ry="11" fill="#bd6028" stroke="none"/>
+<path d="M369 688Q395 682 423 685" stroke="#ffd37d" stroke-width="5"/>
+<path fill="#ffd073" stroke="#345294" stroke-width="9" d="M435 713L448 738L474 748L448 758L435 783L422 758L396 748L422 738Z"/>
+</g>
+<g id="piece-wisp">
+<path d="M435 660C403 630 466 617 428 582" stroke="#eeb18c" stroke-width="22" opacity=".44"/>
+<path d="M435 660C403 630 466 617 428 582" stroke="#fffaf1" stroke-width="13"/>
+</g>
+<g id="pt-chips" stroke="none">
+<path fill="#d98642" d="M364 738Q380 798 445 794Q493 790 505 752Q495 821 433 822Q357 821 364 738Z"/>
+<path fill="#6d3523" d="M385 743L402 732L415 748L407 763L388 760ZM460 701L478 708L473 728L451 726ZM443 774L456 762L470 775L462 792L441 790Z"/>
+<path d="M429 738L428 740M407 792L403 789M477 749V752" stroke="#a35d32" stroke-width="9"/>
+<path d="M371 737L375 726M486 721L491 731" stroke="#ffecae" stroke-width="8"/>
+</g>
+<g id="piece-cookie">
+<path fill="#fac876" stroke-width="14" d="M358 752C357 709 393 671 434 674Q506 673 512 749Q507 828 432 829Q362 824 358 752Z"/>
+<path fill="#743825" stroke="none" d="M398 696L414 688L426 701L414 719L395 712Z"/>
+<use xlink:href="#pt-chips"/>
+</g>
+<g id="piece-bitten">
+<path fill="#fac876" stroke-width="14" d="M358 752Q360 722 374 706Q387 726 407 719Q428 735 446 708Q460 700 451 675Q507 679 512 749Q507 828 432 829Q362 824 358 752Z"/>
+<use xlink:href="#pt-chips"/>
+</g>
+<g id="piece-crumb">
+<path fill="#f5b654" stroke-width="7" stroke="#77422a" d="M423 749L432 737L448 743L445 757L431 762Z"/>
+</g>
+<g id="piece-butterflyWing">
+<path fill="#3793db" stroke="#253669" stroke-width="11" d="M434 751Q412 691 365 691C331 691 337 736 369 751C341 786 395 825 434 762Z"/>
+<path fill="#94f3fa" stroke="none" d="M424 746Q387 707 361 707Q347 742 424 746ZM415 758Q377 752 378 775Q391 787 415 758Z"/>
+<path d="M362 697Q372 731 413 739" stroke="#fff3ba" stroke-width="8"/>
+<circle cx="369" cy="777" r="6" fill="#ffda78" stroke="none"/>
+</g>
+<g id="piece-butterflyBody">
+<path d="M435 742Q430 715 418 715M435 742Q445 718 457 713" stroke-width="7" stroke="#443359"/>
+<ellipse cx="435" cy="750" rx="10" ry="30" fill="#ffca5b" stroke="#443359" stroke-width="8"/>
+</g>
+<g id="piece-toy">
+<path fill="#e9d6f1" d="M362 740Q289 812 353 879Q422 916 512 884Q575 826 502 743Z"/>
+<ellipse cx="435" cy="842" rx="58" ry="42" fill="#fff3dd" stroke="none"/>
+<g fill="#f4e9f8" stroke-width="13">
+<path d="M399 681C412 599 352 562 325 595Q294 629 354 695Z"/>
+<path d="M478 679C463 600 511 567 543 592Q581 621 525 695Z"/>
+<ellipse cx="355" cy="877" rx="45" ry="37" transform="rotate(19 355 877)"/>
+<ellipse cx="515" cy="877" rx="45" ry="37" transform="rotate(-19 515 877)"/>
+</g>
+<path d="M345 618Q343 636 365 661M531 613Q539 634 510 664" stroke="#efa0af" stroke-width="23"/>
+<path fill="#fff7eb" d="M312 727C313 605 565 611 558 727Q551 794 438 795Q320 792 312 727Z"/>
+<g fill="#442432" stroke="none">
+<ellipse cx="381" cy="710" rx="15" ry="19"/><ellipse cx="489" cy="710" rx="15" ry="19"/>
+<circle cx="376" cy="704" r="5" fill="#fff"/><circle cx="484" cy="704" r="5" fill="#fff"/>
+<ellipse cx="357" cy="740" rx="20" ry="10" fill="#ffb8af"/><ellipse cx="513" cy="740" rx="20" ry="10" fill="#ffb8af"/>
+</g>
+<path d="M425 722L435 729L445 722M413 736Q426 750 435 729Q444 750 457 736" stroke="#653438" stroke-width="8"/>
+<path d="M435 795Q351 748 389 826L435 808Q516 850 485 777Z" fill="#569de6" stroke-width="10"/>
+<circle cx="435" cy="801" r="16" fill="#ffda83" stroke-width="9"/>
+</g>
+<g id="pt-flower">
+<path d="M0-46C31-72 61-41 46-15C89 1 65 47 33 38C30 73-21 78-31 41C-68 58-91 7-53-11C-68-45-28-70 0-46Z" stroke-width="11"/>
+<circle r="23" fill="#ffdb71" stroke="#b86235" stroke-width="8"/>
+<circle cx="-7" cy="-7" r="7" fill="#fff4a9" stroke="none"/>
+</g>
+<g id="piece-blossom">
+<path fill="#71c594" stroke-width="12" d="M436 769Q330 766 298 662Q396 655 430 723Q407 658 493 617Q507 678 472 712Q516 646 595 660Q541 770 436 769Z"/>
+<path fill="#ffe2a8" stroke-width="13" d="M322 707L436 736L559 704L477 824L489 892L390 888L403 825Z"/>
+<path fill="#fff6da" stroke="#a77749" stroke-width="7" d="M336 714L440 740L542 715L461 808H409Z"/>
+<use xlink:href="#pt-flower" transform="translate(361 696) scale(.72)" fill="#fff7e0"/>
+<use xlink:href="#pt-flower" transform="translate(518 698) scale(.8)" fill="#ffa6bb"/>
+<use xlink:href="#pt-flower" transform="translate(438 666) scale(.99)" fill="#ff798c"/>
+<path d="M440 812Q370 751 373 815Q371 847 422 827L406 860L437 843L471 867L460 824Q524 849 503 791Q488 772 440 812Z" fill="#519fe8" stroke-width="10"/>
+<circle cx="439" cy="816" r="15" fill="#ffde84" stroke-width="8"/>
+</g>
+</defs>
+</svg>

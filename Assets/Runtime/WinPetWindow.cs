@@ -24,7 +24,7 @@ namespace Phoebe
         readonly uint thread;
         readonly IntPtr player;
         readonly bool background;
-        bool restorePlayer;
+        bool restorePlayer,passThrough;
         IntPtr dc, bitmap, stockBitmap, bits;
         int[] bgra;
 
@@ -44,8 +44,7 @@ namespace Phoebe
                 HidePlayer();
                 using (PixelCoordinates.Enter())
                 {
-                    // SS_NOTIFY makes STATIC return HTCLIENT at opaque pixels. Never set
-                    // WS_EX_TRANSPARENT: the compositor already passes alpha-zero pixels through.
+                    // SS_NOTIFY makes STATIC return HTCLIENT at opaque pixels during normal play.
                     Handle = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
                         "STATIC", "", WS_POPUP | SS_NOTIFY, 0, 0, 1, 1,
                         IntPtr.Zero, IntPtr.Zero, GetModuleHandleW(null), IntPtr.Zero);
@@ -86,6 +85,18 @@ namespace Phoebe
                 KeepBounds | SWP_NOZORDER | SWP_ASYNCWINDOWPOS | SWP_HIDEWINDOW))
                 throw Error("Hide Unity window");
             restorePlayer = true;
+        }
+
+        // While pouncing on the cursor even opaque pixels must pass clicks to the application below.
+        [DllImport("user32.dll",SetLastError=true)]static extern int GetWindowLongW(IntPtr hwnd,int index);
+        [DllImport("user32.dll",SetLastError=true)]static extern int SetWindowLongW(IntPtr hwnd,int index,int value);
+        internal void PassClicks(bool value)
+        {
+            if(passThrough==value)return;
+            const int exStyle=-20,transparent=0x20;
+            int style=GetWindowLongW(Handle,exStyle);
+            if(style==0||SetWindowLongW(Handle,exStyle,value?style|transparent:style&~transparent)==0)return;
+            passThrough=value;
         }
 
         internal void Present(Color32[] pixels, int size, int left, int top)
@@ -144,7 +155,7 @@ namespace Phoebe
             if (previous != stockBitmap && !DeleteObject(previous)) throw Error("Release previous DIB");
         }
 
-        internal int Popup(int x, int y, bool paused, int scale, string status, bool visits)
+        internal int Popup(int x, int y, bool paused, int scale, string status, bool visits,PetVoice voice)
         {
             CheckAccess();
             using (PixelCoordinates.Enter())
@@ -163,6 +174,10 @@ namespace Phoebe
                     Add(menu, 4, "小睡");
                     Add(menu, 5, "挥手");
                     AddActionMenu(menu);
+                    AddMore(menu,"日常和互动",30,new[]{"整理帽子","摸摸头","戳脸颊","击掌","小跑摔跤","抓鼠标","打哈欠",
+                        "捧杯喝茶","吃饼干","蝴蝶停在手上","抱小兔","送你一朵花","窗沿偷看","盖被子"});
+                    AddMore(menu,"小表情",44,new[]{"半眯眼怀疑","委屈掉泪","得意扬头","捂嘴偷笑"});
+                    AddVoiceMenu(menu,voice);
                     Add(menu, 6, "回到任务栏");
                     Add(menu, 0, null);
                     Add(menu, 8, "缩放 75%", scale == 75);
@@ -178,6 +193,38 @@ namespace Phoebe
                 }
                 finally { DestroyMenu(menu); }
             }
+        }
+
+        static void AddMore(IntPtr parent,string title,uint first,string[] labels)
+        {
+            var menu=CreatePopupMenu();
+            if(menu==IntPtr.Zero)throw Error("CreatePopupMenu");
+            try
+            {
+                foreach(var label in labels)Add(menu,first++,label);
+                if(!AppendMenuW(parent,MF_POPUP,menu,title))throw Error("AppendMenuW");
+            }
+            catch{DestroyMenu(menu);throw;}
+        }
+
+        static void AddVoiceMenu(IntPtr parent,PetVoice voice)
+        {
+            var menu=CreatePopupMenu();
+            if(menu==IntPtr.Zero)throw Error("CreatePopupMenu");
+            try
+            {
+                Add(menu,60,"关闭自动语音",voice.Level==0);
+                Add(menu,61,"轻声",voice.Level==1);
+                Add(menu,62,"正常音量",voice.Level==2);
+                Add(menu,0,null);
+                for(int i=0;i<PetVoice.Names.Length;i++)
+                {
+                    if(!voice.Available(i))continue;
+                    Add(menu,(uint)(70+i),"试听  ·  "+(i<4?"菲比啾比":"菲比比")+"  ·  "+PetVoice.Labels[i]);
+                }
+                if(!AppendMenuW(parent,MF_POPUP,menu,"菲比的声音"))throw Error("AppendMenuW");
+            }
+            catch{DestroyMenu(menu);throw;}
         }
 
         static void AddActionMenu(IntPtr parent)

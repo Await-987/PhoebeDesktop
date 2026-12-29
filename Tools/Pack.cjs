@@ -3,7 +3,9 @@ const path=require('node:path'), fs=require('node:fs'), sharp=require('sharp');
 const root=path.resolve(__dirname,'..');
 const svg=fs.readFileSync(path.join(root,'Artwork/Phoebe.svg'),'utf8');
 const dir=path.join(root,'Assets/Resources');
-const head=svg.slice(0,svg.indexOf('</defs>')+7).replace('width="880" height="1090"','width="704" height="872"');
+const art=['Pastimes','Extras'].map(name=>fs.readFileSync(path.join(root,'Artwork',name+'.svg'),'utf8')
+  .match(/<defs>([\s\S]*?)<\/defs>/)[1]).join('\n');
+const head=(svg.slice(0,svg.indexOf('</defs>'))+art+'</defs>').replace('width="880" height="1090"','width="704" height="872"');
 const wrap=body=>Buffer.from(head+body+'</svg>');
 async function main() {
   const pieces=[];

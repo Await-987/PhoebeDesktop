@@ -71,7 +71,7 @@ namespace Phoebe
                 advance(1);
                 require(!test.Visiting&&test.Feet.x>=83&&test.Feet.x<=997&&test.Feet.y>=208&&test.Feet.y<=640,"quiet and in bounds");
                 minEnergy=Mathf.Min(minEnergy,test.Mind.Energy);
-                napped|=test.Action==Act.Doze;
+                napped|=test.Action==Act.Doze||test.Action==Act.Blanket;
                 climbed|=test.Action==Act.Climb;
             }
             require(minEnergy<.22f&&napped&&climbed,"fatigue, rest and exploration");
@@ -138,6 +138,37 @@ namespace Phoebe
             test.Drop();wait(Act.Dizzy,2);
             test.Command(25);test.Drag(new Vector2(690,240));test.Drop();wait(Act.Idle,2);
             require(!test.Held&&!test.Visiting,"book can be interrupted");
+            test=new PetMotor(new DesktopSurfaces(false),1,_=>{});
+            test.Command(1);
+            foreach(var zone in new[]{TouchZone.Hat,TouchZone.Head,TouchZone.Hand,TouchZone.Cheek,TouchZone.Nose})
+            {
+                test.Pat(false,zone,-1);
+                var action=zone==TouchZone.Hat?Act.GuardHat:zone==TouchZone.Head?Act.Rub:
+                    zone==TouchZone.Hand?Act.HighFive:zone==TouchZone.Cheek?Act.Cheek:Act.Sneeze;
+                require(test.Action==action&&test.Facing==-1,"touch "+zone);
+                if(zone==TouchZone.Head)
+                {
+                    for(int n=0;n<250;n++)test.ContinueRub(.02f);
+                    require(test.Action==Act.Rub&&test.Age<1.5f,"continuous rub");
+                }
+                wait(Act.Idle,3);
+            }
+            var more=new[]{Act.GuardHat,Act.Rub,Act.Cheek,Act.HighFive,Act.Tumble,Act.Catch,Act.Yawn,Act.Tea,
+                Act.Cookie,Act.Butterfly,Act.Hug,Act.Gift,Act.Hide,Act.Blanket,Act.Doubt,Act.Tears,Act.Proud,Act.Giggle};
+            test.Observe(new Vector2(520,316),false,false);
+            for(int i=0;i<more.Length;i++)
+            {
+                test.Command(30+i);wait(more[i],8);
+                if(more[i]==Act.Gift){test.Pat();require(test.Action==Act.Giggle,"accepted flower");}
+                if(more[i]==Act.Hide){require(!test.OnFloor,"peek above window");test.Pat();require(test.Action==Act.Shy,"found");}
+                wait(Act.Idle,11);
+            }
+            test.Command(35);wait(Act.Peek,8);
+            test.Observe(new Vector2(762,184),false,false);
+            wait(Act.Pounce,2);wait(Act.Idle,5);require(!test.Chasing,"release pointer");
+            test.Command(34);test.Drag(new Vector2(303,387));test.Drop();
+            wait(Act.Idle,2);require(test.Action==Act.Idle,"interrupted run");
+            Debug.Log("PET TOUCH, PURSUIT AND DAILY ACTIONS PASSED");
             Debug.Log("PET PROFILES AND GESTURES PASSED");
             Debug.Log("PET MOOD AND VISIT TESTS PASSED");
             Debug.Log("PET TESTS PASSED");

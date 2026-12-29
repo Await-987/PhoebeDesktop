@@ -6,7 +6,9 @@ using static UnityEngine.Mathf;
 namespace Phoebe
 {
     internal enum Act { Idle, Walk, WindUp, Jump, Drop, Landing, Climb, Vault, Wave, Love, Pout, Doze, Sit, Look, Lift, Spin,
-                        Invite, Nuzzle, Sulk, Peek, Kiss, Shy, Dizzy, Stretch, Tease, Read, Dance, Sneeze }
+                        Invite, Nuzzle, Sulk, Peek, Kiss, Shy, Dizzy, Stretch, Tease, Read, Dance, Sneeze,
+                        GuardHat, Rub, Cheek, HighFive, Tumble, Pounce, Catch, Yawn,
+                        Tea, Cookie, Butterfly, Hug, Gift, Hide, Blanket, Doubt, Tears, Proud, Giggle }
 
     // Art coordinates on the 880 x 1090 design sheet, feet at y=1080.
     internal sealed partial class PhoebeRig : IDisposable
@@ -131,7 +133,15 @@ namespace Phoebe
             bool sitting=act==Act.Sit, sulk=act==Act.Sulk;
             bool flip=dir>0;
             // Keep the same reaching hand and turn direction if the cursor crosses her mid-action.
-            if(act!=previousAct) gestureRight=flip;
+            if(act!=previousAct)
+            {
+                if(TouchPose(previousAct))ResetTouch();
+                if(previousAct>=Act.Tumble&&previousAct<=Act.Yawn)ResetMischief();
+                if(previousAct>=Act.Tea&&previousAct<=Act.Gift)ResetPastime();
+                if(previousAct>=Act.Hide)ResetExtra();
+                gestureRight=flip;
+            }
+            if(act==Act.Cheek||act==Act.HighFive)gestureRight=flip;
             previousAct=act;
             if(act==Act.Invite||act==Act.Peek||sulk) flip=gestureRight;
             float toward=flip?1f:-1f;
@@ -227,7 +237,10 @@ namespace Phoebe
             tilt+=toward*(ask*5.5f-peek*5.2f+cross*3-curious*3.8f)+rub*5+fond*drift*2.5f-nod*4;
             face.Pose(tilt,-rub*10+peek*toward*8,sleepy?25+breath*10:nod*18+Abs(rub)*7-peek*6);
             float follow=nuzzle*Sin(age*7.1f-.8f);
-            hat.Pose(1.35f*drift+(pet?Sin(age*13)*3:0)+follow*2,0,-trail*.57f-press*120+breath*6);
+            float flutter=act==Act.Jump||act==Act.Drop?Pulse(progress,.66f,.34f):
+                act==Act.Landing?.64f*Pulse(progress,.49f,.37f):0;
+            hat.Pose(1.35f*drift+(pet?Sin(age*13)*3:0)+follow*2+flutter*3*toward,0,
+                -trail*.57f-press*120+breath*6-38*flutter);
             locks.Pose(drift*1.4f+trail*.035f+follow*1.8f);
             float wing=lifted?45+Sin(age*17)*12:flying?46:pet?44+15*Sin(age*12):grumpy?18:3*drift;
             wing+=invite*(24+4*breath)+nuzzle*42+playful*22;
@@ -253,9 +266,29 @@ namespace Phoebe
             mouth.Show(!smallO&&!smiling&&!grumpy);
             grin.Show(smiling);grin.Pose(0,0,0,1,.78f+.22f*Sin(age*14));
             open.Show(smallO);pout.Show(grumpy);
+            if(TouchPose(act))DrawTouch(act,age,progress,hold,blink,drift,breath);
+            else if(act>=Act.Tumble&&act<=Act.Yawn)DrawMischief(act,age,progress,hold,blink,drift,breath);
+            else if(act>=Act.Tea&&act<=Act.Gift)DrawPastime(act,age,progress,hold,blink,drift,breath);
+            else if(act>=Act.Hide)DrawExtra(act,age,progress,hold,blink,drift,breath);
+        }
+        static bool TouchPose(Act a)=>a==Act.Lift||a>=Act.GuardHat&&a<=Act.HighFive;
+        internal void Speak(float opening)
+        {
+            if(opening<0||!front.t.gameObject.activeSelf)return;
+            // Leave custom mouth artwork (kisses, tongue, snacks, yawn) intact.
+            if(previousAct==Act.Tea||previousAct==Act.Cookie||previousAct==Act.Blanket||
+                previousAct==Act.Doze||previousAct==Act.Doubt||previousAct==Act.Yawn||
+                previousAct==Act.Tumble||
+                previousAct>=Act.Kiss&&previousAct<=Act.Sneeze&&previousAct!=Act.Shy)return;
+            bool talking=opening>.075f;
+            if(!talking&&pout.t.gameObject.activeSelf)return;
+            mouth.Show(!talking);open.Show(false);pout.Show(false);
+            grin.Show(talking);
+            if(talking)grin.Pose(0,0,0,.65f+.33f*opening,.31f+.81f*opening);
         }
         public void Dispose()
         {
+            if(cutout)UnityEngine.Object.Destroy(cutout);
             foreach(var entry in sheet.Values) UnityEngine.Object.Destroy(entry.sprite);
             if(body) UnityEngine.Object.Destroy(body.gameObject);
         }

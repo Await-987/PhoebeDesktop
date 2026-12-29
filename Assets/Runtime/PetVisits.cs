@@ -7,7 +7,16 @@ namespace Phoebe
 {
     internal sealed partial class PetMotor
     {
-        enum Visit { None, Walking, Rising, Waiting, Responding }
+        enum Visit { None, Walking, Rising, Waiting, Responding, Aiming }
+        bool hunting;
+        Vector2 aim;
+        internal bool Chasing => hunting && Visiting;
+        internal bool Quiet => Away || !Mind.AllowsVisits;
+        internal bool CanRub => Grounded && !Visiting && !Mind.Grumpy && Action!=Act.Doze && Action!=Act.Blanket;
+        internal void ContinueRub(float dt)
+        {
+            if(Action==Act.Rub){Age+=dt;if(Age>1.23f)Age-=.91f;}
+        }
         Visit visit;
         Invitation invitation;
         Vector2 meetingPoint, pointer, lastPosition;
@@ -16,7 +25,7 @@ namespace Phoebe
         readonly Action<string,float> say;
         internal PetMind Mind { get; }
         internal bool Visiting => visit!=Visit.None;
-        bool Floating => visit==Visit.Waiting||visit==Visit.Responding;
+        bool Floating => visit==Visit.Waiting||visit==Visit.Responding||visit==Visit.Aiming;
         bool Away => observed&&still>=80;
         bool PointerInView => observed&&Bounds.Contains(Vector2Int.FloorToInt(pointer));
         internal Mood Expression => Action==Act.Doze?Mood.Sleepy:Mind.Feeling;
@@ -56,20 +65,26 @@ namespace Phoebe
         {
             if(Visiting||requested)ClearLine();
             visit=Visit.None;
+            hunting=false;
             requested=false;
             returned=false;
             hover=0;
         }
-        void Call()
+        void Call(bool hunt=false)
         {
-            if(Visiting)return;
+            if(Visiting)
+            {
+                if(!hunt)return;
+                CancelVisit();Fall();
+            }
             if(approaching&&!Grounded||Action==Act.Climb||Action==Act.Vault)Fall();
             if(Grounded){approaching=false;Begin(Act.Idle,1.25f);}
             requested=true;
+            hunting=hunt;
             // Give the user time to place the cursor after dismissing the menu.
             callDelay=1.15f;
             intro=false;
-            Line("我来啦！",1.1f);
+            Line(hunt?"让我抓一次嘛！":"我来啦！",1.1f);
         }
         void VisitUser()
         {
@@ -77,7 +92,8 @@ namespace Phoebe
             approaching=false;
             requested=false;
             returned=false;
-            invitation=Mind.Ask();
+            if(hunting){Mind.Play();Mind.Postpone(85);}
+            else invitation=Mind.Ask();
             // Commit to a point beside the pointer, never chase it frame to frame.
             // Keep a free lane for the cursor and enough space above for the bubble.
             float gap=151*Zoom;
@@ -106,14 +122,34 @@ namespace Phoebe
             Feet=meetingPoint;
             Facing=pointer.x<Feet.x?-1:1;
             hover=0;
+            if(hunting)
+            {
+                visit=Visit.Aiming;
+                aim=pointer;
+                Begin(Act.Peek,1.05f);
+                Line("准备，扑！",.98f);
+                return;
+            }
             Begin(Act.Invite,8.5f);
             string line=invitation==Invitation.Twirl?"点我，转个圈？":
                 Mind.Bond>=15?"今天也想蹭蹭你～":Rng.value<.5f?"能摸摸我的头吗？":"想要摸摸头～";
             Line(line,7.7f);
         }
-        void Respond(bool gentle)
+        void Pounce()
         {
-            bool wasGrumpy=Mind.Grumpy,wake=Action==Act.Doze;
+            // One leap at the point seen on arrival. Never move or lock the system cursor.
+            bool caught=!usingMouse&&(pointer-aim).sqrMagnitude<42*42*Zoom*Zoom;
+            visit=Visit.Responding;
+            start=Feet;
+            end=Constrain(aim+Vector2.up*(67*Zoom));
+            caught&=(end-aim-Vector2.up*(67*Zoom)).sqrMagnitude<50*50*Zoom*Zoom;
+            Facing=end.x<Feet.x?-1:1;
+            Begin(caught?Act.Catch:Act.Pounce,caught?1.85f:1.65f);
+        }
+        void Respond(bool gentle,TouchZone zone,int direction)
+        {
+            bool wasGrumpy=Mind.Grumpy,wake=Action==Act.Doze||Action==Act.Blanket;
+            var before=Action;
             bool invited=visit==Visit.Waiting;
             var reaction=Mind.Touch(gentle,wake,invited);
             if(Floating)visit=Visit.Responding;
@@ -129,6 +165,23 @@ namespace Phoebe
                 Begin(Act.Spin,1.6f);
                 Line("一圈，再一圈！",1.65f);
             }
+            else if(before==Act.Gift)
+            {
+                Begin(Act.Giggle,2.1f);emit("love");Line("送给你啦～",1.9f);
+            }
+            else if(before==Act.Hide)
+            {
+                Begin(Act.Shy,2.75f);Line("被发现啦…",1.8f);
+            }
+            else if(!invited&&!wasGrumpy&&!wake&&zone!=TouchZone.Body)
+            {
+                Facing=direction;
+                if(zone==TouchZone.Head||gentle)Begin(Act.Rub,2.1f);
+                else if(zone==TouchZone.Hat)Begin(Act.GuardHat,1.9f);
+                else if(zone==TouchZone.Hand)Begin(Act.HighFive,1.6f);
+                else if(zone==TouchZone.Nose)Begin(Act.Sneeze,2.05f);
+                else Begin(Act.Cheek,1.6f);
+            }
             else if(reaction==Act.Nuzzle)
             {
                 Begin(Act.Nuzzle,2.25f);
@@ -140,7 +193,7 @@ namespace Phoebe
                 if(speechLock<=0&&Rng.value<.35f)Line(Mind.Bond>=15?"嗯，是熟悉的手！":"痒痒的～",1.8f);
             }
         }
-        internal void Pat(bool gentle=false)
+        internal void Pat(bool gentle=false,TouchZone zone=TouchZone.Body,int direction=1)
         {
             if(!Grounded&&!Floating)
             {
@@ -148,7 +201,7 @@ namespace Phoebe
                 return;
             }
             intro=approaching=false;
-            Respond(gentle);
+            Respond(gentle,zone,direction);
         }
         void SocialTick(float dt)
         {
@@ -165,7 +218,7 @@ namespace Phoebe
             }
             if(Paused||requested||!free||usingMouse||settle>0||!PointerInView)return;
             bool idle=Action==Act.Idle||Action==Act.Sit||Action==Act.Look||Action==Act.Peek;
-            if(returned&&(idle||Action==Act.Doze)&&!Mind.Grumpy)
+            if(returned&&(idle||Action==Act.Doze||Action==Act.Blanket)&&!Mind.Grumpy)
             {
                 returned=false;
                 if(Mind.AllowsVisits)
@@ -179,6 +232,7 @@ namespace Phoebe
             if(!idle)return;
             if(Mind.WantsCompany&&still>.38f&&still<70&&!overBody)
             {
+                hunting=Mind.Bond>=15&&Mind.Feeling==Mood.Playful&&Rng.value<.28f;
                 VisitUser();
                 return;
             }
