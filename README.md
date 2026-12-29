@@ -115,6 +115,14 @@
 - `PetVoice.cs` 加载本地可选的 `Assets/Resources/Voices/`。本地包有 `hello.wav`、`curious.wav`、`shy.wav`、`sleepy.wav`。另预留得意、闹别扭、惊讶、撒娇四个整句录音位置，分别对应 `proud.wav`、`pout.wav`、`oops.wav`、`cuddle.wav`。建议 44.1 kHz 单声道 PCM。缺失的文件会静默跳过。资源默认不进入 Git。
 - 本地试听包来源为 [zitiyingluo/phoebe-desktop-pet 的菲比啾比录音](https://github.com/zitiyingluo/phoebe-desktop-pet/blob/main/Sounds/菲比啾比/菲比啾比.mp3)。本地试用版包含剪辑后的声音，公开发布前请核实素材授权。
 
+## 版本管理
+
+`main` 保存最新源码。标签 `v0.1.0` 到 `v0.4.4` 对应各版 Unity 的 `bundleVersion`。其中 `v0.4.0` 到 `v0.4.3` 从本地源码备份恢复。要在单独的目录打开旧版，可在项目根目录运行 `git worktree add --detach ../PhoebeDesktop-0.4.3 v0.4.3`。
+
+提交资源时一并提交对应的 `.meta`。构建包、Unity 缓存和本地语音不随仓库同步。从仓库重新构建时，没有语音包也可以运行。
+
+准备新版本时，先更新 Unity Player Settings 中的应用版本号和本文的版本说明，运行 `Phoebe → Check Motion` 并提交。给该提交加上与版本号一致的附注标签，例如 `git tag -a v0.4.5 -m "Phoebe Desktop 0.4.5"`，再用 `git push --follow-tags origin main` 同步分支和标签。
+
 ## 范围
 
 0.4.4 使用本地规则和预写中文短句。Windows 版通过 Unity PlayerPrefs 在本机保存音量档位、缩放、亲密度和主动邀请开关。临时心情、鼠标轨迹和窗口信息不写入存档。它查询窗口的边界、可见状态、窗口类别、进程 ID 和鼠标位置、鼠标左右键状态以完成交互。不会读取窗口标题、网页正文、屏幕画面、摄像头或麦克风。尚未接入大模型、对话记忆或微信。

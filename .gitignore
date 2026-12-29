@@ -10,6 +10,7 @@
 /.idea/
 *.csproj
 *.sln
+*.slnx
 *.user
 *.pidb
 *.suo
@@ -17,6 +18,18 @@
 *.unitypackage
 node_modules/
 *.log
+
+# Local environment and signing keys
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.keystore
+*.jks
+
 # Locally edited voice pack. Keep source distribution independent of third-party recordings.
 /Assets/Resources/Voices/
 /Assets/Resources/Voices.meta

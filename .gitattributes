@@ -1,0 +1,15 @@
+* text=auto eol=lf
+*.cs text diff=csharp
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Unity writes a trailing space for empty YAML fields.
+*.meta text whitespace=-blank-at-eol
+*.unity text whitespace=-blank-at-eol
+*.asset whitespace=-blank-at-eol
+
+*.png binary
+*.gif binary
+*.jpg binary
+*.wav binary
+*.mp3 binary
