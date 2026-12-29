@@ -36,8 +36,9 @@ namespace Phoebe
                 yawn=Part("yawn",422,588,11);
                 worry=Part("dizzyLip",422,590,11);
                 smirk=Part("mirth",422,590,11);
-                book=rig.Part(rig.coat,"book",435,780,13);
-                page=rig.Part(book,"page",435,701,12);
+                // Sleeves 12/13, turning paper 14, cover 15, gripping thumbs 16.
+                book=rig.Part(rig.coat,"book",435,780,15);
+                page=rig.Part(book,"page",435,701,14);
                 extras=new[]{heartL,heartR,spiralL,spiralR,tiredL,tiredR,redL,redR,lips,
                     tongue,yawn,worry,smirk,book};
                 foreach(var node in extras)node.Show(false);
@@ -101,7 +102,6 @@ namespace Phoebe
             if(tease){left=75*hold+shimmy*14;right=22*hold;}
             if(sneeze){left=24*wind+50*snap;right=left;}
             if(kiss){left=16*hold;right=69*Pulse(age,1.22f,.68f);}
-            bool reading=read&&hold>.04f;
             handL.Pose(-left);handR.Pose(right);
             if(shy)
             {
@@ -109,17 +109,8 @@ namespace Phoebe
                 rightArm.Reach(CoatPoint(face,544,526),new Vector2(647,689),cover,false,false,1+.08f*cover);
             }
             if(kiss)CoverMouth(true,SmoothStep(0,1,Min((age-.1f)/.38f,(1.08f-age)/.29f)));
-            props.book.Show(reading);
-            if(read&&!reading){leftArm.Lower();rightArm.Lower();}
-            if(reading)
-            {
-                float pageT=SmoothStep(0,1,Clamp01((Repeat(age,2.65f)-1.34f)/.89f));
-                float arc=Sin(PI*pageT);
-                props.book.Pose(-breath*1.7f,0,(1-hold)*69+breath*6,1,.58f+.42f*hold);
-                props.page.Pose(0,0,-14*arc,Cos(PI*pageT),1+.52f*arc);
-                leftArm.Reach(CoatPoint(props.book,226,785),new Vector2(252,721),hold);
-                rightArm.Reach(CoatPoint(props.book,644,785),new Vector2(626,721),hold);
-            }
+            if(read)DrawBook(age,progress,breath);
+            else props.book.Show(false);
 
             bool love=kiss&&age>1.14f&&progress<.89f;
             bool squintNow=sneeze&&age>.85f&&age<1.38f;
@@ -157,6 +148,24 @@ namespace Phoebe
             grin.Show(smile);grin.Pose(0,0,0,1,.94f+.06f*Sin(age*10));
             open.Show(false);pout.Show(false);
             mouth.Show(!smile&&!dizzy&&!o&&!tease&&!kiss);
+        }
+
+        void DrawBook(float age,float progress,float breath)
+        {
+            float edgeTime=Min(age,(1-progress)*7.5f);
+            float lift=SmoothStep(0,1,edgeTime/.32f);
+            float opened=SmoothStep(0,1,(edgeTime-.32f)/.41f);
+            // Put the book into the upturned palms edge first. The cover and
+            // grips share one transform from the first visible frame to the last.
+            props.book.Show(opened>.01f);
+            props.book.Pose(-breath*1.4f*opened,0,Lerp(58,10+breath*5,opened),
+                Lerp(.67f,.88f,opened),.11f+.80f*opened);
+            float turn=SmoothStep(0,1,((age<3.7f?age-1.5f:age-4.25f)/.94f));
+            float arc=Sin(PI*turn),width=Cos(PI*turn);
+            props.page.Show(Abs(width)>.075f&&opened>.98f);
+            props.page.Pose(0,0,-11*arc,width,1+.16f*arc);
+            leftArm.SupportBook(CoatPoint(props.book,230,788),lift,opened);
+            rightArm.SupportBook(CoatPoint(props.book,640,788-19*arc),lift,opened);
         }
     }
 }

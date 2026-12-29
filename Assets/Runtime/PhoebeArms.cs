@@ -46,7 +46,7 @@ namespace Phoebe
 
         sealed class Arm
         {
-            readonly Bone root,rest,grasp,palm;
+            readonly Bone root,rest,grasp,palm,bookMitt;
             readonly PhoebeRig rig;
             readonly Sleeve border,cloth;
             readonly Vector2 shoulder;
@@ -62,10 +62,19 @@ namespace Phoebe
                 cloth=new Sleeve(rig,root,false);
                 grasp=rig.Part(root,"grasp",440,700,16,0,0,right);
                 palm=rig.Part(root,"openMitt",440,700,16,0,0,!right);
+                bookMitt=rig.Part(root,"mitt",215,790,16,0,0,right);
                 Lower();
             }
 
             internal void Lower(){root.Show(false);rest.Show(true);}
+            internal void SupportBook(Vector2 edge,float lift,float opened)
+            {
+                // Both cuffs stay below the fingers. Swing the elbows out first,
+                // then tuck them below the book as the cover tilts up.
+                var elbow=edge+new Vector2(side*Lerp(86,55,opened),Lerp(40,77,opened));
+                Reach(edge,elbow,lift,size:.96f);
+            }
+
             internal void Reach(Vector2 goal,Vector2 pole,float lift,bool outside=false,bool openHand=false,float size=1)
             {
                 if(lift<=.005f){Lower();return;}
@@ -80,7 +89,8 @@ namespace Phoebe
                 pole=goal-fore;
                 bool hat=rig.previousAct==Act.GuardHat||rig.previousAct==Act.Lift;
                 // As the chin dips, roll the shoulder seam down the side of the coat.
-                var anchor=shoulder+(hat?new Vector2(17*side,34)*lift:Vector2.zero);
+                bool reading=rig.previousAct==Act.Read;
+                var anchor=shoulder+(hat?new Vector2(17*side,34):reading?new Vector2(13*side,18):Vector2.zero)*lift;
                 var upper=pole-anchor;
                 float upperAim=Atan2(upper.x*side,upper.y)*Rad2Deg;
                 float lowerAim=Atan2(fore.x*side,fore.y)*Rad2Deg;
@@ -100,9 +110,11 @@ namespace Phoebe
                 border.Draw(anchor,elbow,a,b,len,cuff);
                 cloth.Draw(anchor,elbow,a,b,len,cuff);
                 bool fan=openHand&&lift>.34f;
-                grasp.Show(!fan);palm.Show(fan);
-                var glove=fan?palm:grasp;
-                glove.Pose(b,hand.x-440,hand.y-700,size,size);
+                grasp.Show(!fan&&!reading);palm.Show(fan);bookMitt.Show(reading);
+                var glove=reading?bookMitt:fan?palm:grasp;
+                // The book mitten points up in the drawing and the normal fist
+                // points down. The mirrored thumbs face the spine on both sides.
+                glove.Pose(reading?b+180*side:b,hand.x-glove.origin.x,hand.y-glove.origin.y,size,size);
 #if UNITY_EDITOR
                 CheckJoints(anchor,elbow,hand,glove,goal,lift,span);
 #endif
@@ -110,6 +122,17 @@ namespace Phoebe
 #if UNITY_EDITOR
             internal bool Active=>root.t.gameObject.activeSelf;
             internal Vector2 Position {get;private set;}
+            internal void VerifyBookGrip(Bone book)
+            {
+                if(!Active||!bookMitt.t.gameObject.activeInHierarchy||rest.t.gameObject.activeSelf||
+                   grasp.t.gameObject.activeSelf||palm.t.gameObject.activeSelf)
+                    throw new System.Exception("The book needs exactly one grip per arm.");
+                // Check the rendered cuff, not just the requested palm target.
+                var center=book.t.InverseTransformPoint(bookMitt.t.position);
+                var cuff=book.t.InverseTransformPoint(bookMitt.t.TransformPoint(0,-48,0));
+                if(Abs(center.x*side-205)>1||center.y< -9||center.y>12||cuff.y>=center.y)
+                    throw new System.Exception($"Book grip or wrist inverted at {center}, cuff {cuff}");
+            }
             void CheckJoints(Vector2 a,Vector2 b,Vector2 c,Bone glove,Vector2 goal,float lift,float span)
             {
                 Position=c;

@@ -50,6 +50,52 @@ namespace Phoebe
             return paper;
         }
 
+        // Inspect the full pickup and release as well as the steady reading pose.
+        public static void CaptureReading()
+        {
+            const int width=448,height=544,fps=24;
+            var folder=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-readBaseline")>=0?
+                "ReadBefore":"ReadAfter";
+            var path=Path.GetFullPath(Path.Combine(Application.dataPath,"../Build",folder));
+            Directory.CreateDirectory(path);
+            var scene=EditorSceneManager.NewPreviewScene();
+            var prev=RenderTexture.active;
+            var state=Random.state;
+            var frame=new RenderTexture(width,height,24,RenderTextureFormat.ARGB32);
+            var pixels=new Texture2D(width,height,TextureFormat.RGBA32,false);
+            var rig=new PhoebeRig(InScene(scene,"Reading").transform);
+            var camera=InScene(scene,"Book camera").AddComponent<Camera>();
+            try
+            {
+                Random.InitState(535);
+                camera.enabled=false;camera.scene=scene;
+                camera.targetTexture=frame;camera.orthographic=true;
+                camera.orthographicSize=119;camera.aspect=(float)width/height;
+                camera.transform.position=new Vector3(0,-13,-20);
+                camera.clearFlags=CameraClearFlags.SolidColor;camera.allowHDR=camera.allowMSAA=false;
+                camera.backgroundColor=new Color32(245,241,255,255);
+                for(int i=0;i<180;i++)
+                {
+                    float t=i/(float)fps;
+                    rig.Draw(Act.Read,t,t/7.5f,-1,0,Vector2.zero,1f/fps);
+                    camera.Render();RenderTexture.active=frame;
+                    pixels.ReadPixels(new Rect(0,0,width,height),0,0,false);
+                    File.WriteAllBytes(Path.Combine(path,i.ToString("D3")+".png"),pixels.EncodeToPNG());
+                }
+                rig.Draw(Act.Idle,0,0,-1,0,Vector2.zero,1f/fps);
+                rig.VerifyRest();
+                rig.CheckArms();
+                PetProof.CheckMotion();
+            }
+            finally
+            {
+                Random.state=state;
+                RenderTexture.active=prev;camera.targetTexture=null;
+                EditorSceneManager.ClosePreviewScene(scene);rig.ReleaseReelSprites();
+                Object.DestroyImmediate(pixels);frame.Release();Object.DestroyImmediate(frame);
+            }
+        }
+
         public static void CaptureVoices()
         {
             const int side=560,fps=24;
@@ -227,7 +273,7 @@ namespace Phoebe
                 (Act.Tumble,3.2f),(Act.Catch,1.85f),(Act.Pounce,1.65f),(Act.Read,7.5f),
                 (Act.Tea,4.5f),(Act.Butterfly,5),(Act.Hug,4),(Act.Cookie,4)};
             const float step=1f/60;
-            int frames=0;
+            int frames=0,bookFrames=0;
             foreach(var pair in clips)
             foreach(int side in new[]{-1,1})
             {
@@ -237,6 +283,12 @@ namespace Phoebe
                     var l=leftArm.Position;var r=rightArm.Position;
                     bool lActive=leftArm.Active,rActive=rightArm.Active;
                     Draw(pair.action,age,age/pair.duration,side,0,Vector2.zero,step);
+                    if(pair.action==Act.Read&&props.book.t.gameObject.activeInHierarchy)
+                    {
+                        leftArm.VerifyBookGrip(props.book);
+                        rightArm.VerifyBookGrip(props.book);
+                        bookFrames++;
+                    }
                     if(leftArm.Active==handL.t.gameObject.activeSelf||rightArm.Active==handR.t.gameObject.activeSelf)
                         throw new System.Exception("Double or missing hand in "+pair.action);
                     if(lActive&&leftArm.Active)travel=Mathf.Max(travel,(leftArm.Position-l).magnitude);
@@ -249,12 +301,15 @@ namespace Phoebe
                 VerifyRest();
             }
             Debug.Log($"PET ARM CONTACT AND INTERRUPTION PASSED: {frames} frames");
+            if(bookFrames<760)throw new System.Exception("Book was not visible for both readings.");
+            Debug.Log($"PET BOOK GRIPS PASSED: {bookFrames} frames");
         }
         internal void VerifyRest()
         {
             if(!front.t.gameObject.activeSelf||!handL.t.gameObject.activeInHierarchy||
                 !handR.t.gameObject.activeInHierarchy||!brows.t.gameObject.activeInHierarchy||
-                ledgeMask&&ledgeMask.enabled||pastime!=null&&pastime.root.t.gameObject.activeSelf)
+                ledgeMask&&ledgeMask.enabled||pastime!=null&&pastime.root.t.gameObject.activeSelf||
+                props.book.t.gameObject.activeSelf)
                 throw new System.Exception("A hand, face or the window mask was not reset.");
             foreach(var ink in front.t.GetComponentsInChildren<SpriteRenderer>())
             {
