@@ -15,7 +15,7 @@ namespace Phoebe
     internal struct Ledge
     {
         internal IntPtr Id;
-        internal int Left, Top, Right, Bottom;
+        internal int Left, Top, Right, Bottom, FrameLeft;
         internal bool LeftFree, RightFree;
     }
 
@@ -71,6 +71,8 @@ namespace Phoebe
         // Visit front to back. Even windows too high or too small to stand on can hide others.
         private void Consider(IntPtr id, Box b, int w, int h, bool climbable = true, bool foreground = false)
         {
+            // A change in the exposed segment is not motion of the window itself.
+            int frameLeft=b.Left;
             b.Left = Math.Max(b.Left, Area.xMin);
             b.Top = Math.Max(b.Top, Area.yMin);
             b.Right = Math.Min(b.Right, Area.xMax);
@@ -106,7 +108,7 @@ namespace Phoebe
                 {
                     var ledge = new Ledge
                     {
-                        Id = id, Left = start, Right = end, Top = b.Top, Bottom = b.Bottom,
+                        Id = id, Left = start, Right = end, Top = b.Top, Bottom = b.Bottom, FrameLeft=frameLeft,
                         LeftFree = left && start == b.Left, RightFree = right && end == b.Right
                     };
                     if (foreground) Ledges.Insert(0, ledge);

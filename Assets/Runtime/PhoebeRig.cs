@@ -5,7 +5,8 @@ using static UnityEngine.Mathf;
 
 namespace Phoebe
 {
-    internal enum Act { Idle, Walk, WindUp, Jump, Drop, Landing, Climb, Vault, Wave, Love, Pout, Doze, Sit, Look, Lift, Spin }
+    internal enum Act { Idle, Walk, WindUp, Jump, Drop, Landing, Climb, Vault, Wave, Love, Pout, Doze, Sit, Look, Lift, Spin,
+                        Invite, Nuzzle, Sulk, Peek }
 
     // Art coordinates on the 880 x 1090 design sheet, feet at y=1080.
     internal sealed class PhoebeRig : IDisposable
@@ -19,6 +20,8 @@ namespace Phoebe
         readonly Bone sl, sr, top, sideHat, sideEye, sash, arm, farArm, eyeLid;
         readonly Bone backHat, hair, bl, br, gripL, gripR;
         float blinkTimer = 1.3f, wobble, lookX, lookY, swing, phase, trail, time;
+        Act previousAct;
+        bool gestureRight;
 
         sealed class Bone
         {
@@ -121,7 +124,10 @@ namespace Phoebe
             gripR=Part(back,"sleeve",339,679,3,206,0,true);
         }
 
-        internal void Draw(Act act,float age,float progress,int dir,float vy,Vector2 gaze,float dt)
+        // One accent with a soft attack and release, measured in seconds.
+        static float Pulse(float t,float center,float radius) => SmoothStep(1f,0f,Abs(t-center)/radius);
+
+        internal void Draw(Act act,float age,float progress,int dir,float vy,Vector2 gaze,float dt,Mood mood=Mood.Calm)
         {
             time+=dt;
             blinkTimer-=dt;
@@ -130,8 +136,41 @@ namespace Phoebe
             bool walk=act==Act.Walk, climb=act==Act.Climb, flying=act==Act.Drop||act==Act.Jump||act==Act.Vault;
             bool side=walk||climb||act==Act.Vault, rear=act==Act.Look;
             bool wave=act==Act.Wave, pet=act==Act.Love, lifted=act==Act.Lift, sleepy=act==Act.Doze;
-            bool grumpy=act==Act.Pout, sitting=act==Act.Sit;
+            bool sitting=act==Act.Sit, sulk=act==Act.Sulk;
             bool flip=dir>0;
+            // Keep the same reaching hand and turn direction if the cursor crosses her mid-action.
+            if(act!=previousAct) gestureRight=flip;
+            previousAct=act;
+            if(act==Act.Invite||act==Act.Peek||sulk) flip=gestureRight;
+            float toward=flip?1f:-1f;
+            float arrive=SmoothStep(0,1,age/.25f);
+            float hold=arrive*SmoothStep(0,1,(1-progress)/.12f);
+
+            // Two short waves in eight seconds, with quiet eye contact between them.
+            float invite=act==Act.Invite?hold:0;
+            float ask=invite*Pulse(Repeat(age,4f),.96f,.91f);
+            float nuzzle=act==Act.Nuzzle?hold:0;
+            float rub=nuzzle*Sin(age*7.1f);
+            float peek=act==Act.Peek?hold:0;
+            float stampL=0,stampR=0,impact=0,huff=0;
+            if(sulk)
+            {
+                // Pass through the side drawing on both turns. The two stamps land before she relaxes.
+                float turn=Min(age,4f*(1-Clamp01(progress)));
+                rear=turn>=.23f;side=turn>=.085f&&!rear;flip=!flip;
+                stampL=Pulse(age,.46f,.16f);stampR=Pulse(age,.82f,.15f);
+                impact=Pulse(age,.64f,.09f)+Pulse(age,1f,.09f);
+                huff=hold*(1-SmoothStep(0,1,(age-1.2f)/1.7f));
+            }
+
+            // Idle accents leave the action poses and their expressions untouched.
+            float rest=act==Act.Idle||sitting?arrive:0;
+            float curious=mood==Mood.Curious?rest*(.34f+.66f*Pulse(Repeat(age,4.5f),1.5f,1.25f)):0;
+            float playful=mood==Mood.Playful?rest*Pulse(Repeat(age,4.3f),1.15f,.95f):0;
+            float fond=mood==Mood.Affectionate?rest:0;
+            float cross=mood==Mood.Grumpy?rest:0;
+            float nod=mood==Mood.Sleepy?rest*(.44f+.56f*Pulse(Repeat(age,4.8f),2.3f,1.55f)):0;
+            bool grumpy=act==Act.Pout||sulk||cross>.45f;
             if(act==Act.Spin)
             {
                 int view=FloorToInt(progress*8)%4;
@@ -150,9 +189,11 @@ namespace Phoebe
             float press=act==Act.WindUp?.12f*progress:act==Act.Landing?.145f*Sin(PI*Min(1,progress*1.6f))-.032f*beat:0;
             if(pet)press+=Sin(age*13)*.024f*beat;
             if(sleepy||sitting)press+=.05f;
+            press+=.065f*impact+.025f*Abs(rub)+.02f*ask+.032f*nod+.021f*playful*Abs(Sin(age*9));
             float stretch=flying?.045f*beat:lifted?.032f:0;
-            float lean=lifted?-gaze.x*12+Sin(age*6)*3:grumpy?Sin(age*19)*1.8f:
+            float lean=lifted?-gaze.x*12+Sin(age*6)*3:act==Act.Pout?Sin(age*19)*1.8f:
                        act==Act.Spin?Sin(progress*4*PI)*5:0;
+            lean+=1.3f*(stampR-stampL)+rub*.85f;
             body.localPosition=new Vector3(0,-114+(pet||act==Act.Spin?Abs(Sin(PI*progress*2))*beat*10:0),0);
             body.localScale=new Vector3(K*(1+press*.65f-stretch*.45f),K*(1-press+stretch),K);
             body.localRotation=Quaternion.Euler(0,0,lean);
@@ -176,34 +217,54 @@ namespace Phoebe
             }
             if(rear)
             {
-                hair.Pose(drift*2.3f,0,breath*10);
-                backHat.Pose(drift*3.4f,0,breath*11);
-                bl.Pose(4);br.Pose(-4);
-                gripL.Pose(7+breath*6);gripR.Pose(-7-breath*6);
+                float toss=stampL-stampR;
+                hair.Pose(drift*2.3f+2*toss,0,breath*10+8*impact);
+                backHat.Pose(drift*3.4f+3*toss,0,breath*11-17*impact);
+                bl.Pose(4-12*stampL,0,-61*stampL);br.Pose(-4+12*stampR,0,-61*stampR);
+                gripL.Pose(7+breath*6-28*huff-18*stampR);
+                gripR.Pose(-7-breath*6+28*huff+18*stampL);
                 return;
             }
             bool amazed=lifted||flying||act==Act.WindUp;
-            bool winkNow=wave&&age>.32f&&age<1.07f;
-            bool joy=pet||act==Act.Spin;
+            bool winkNow=(wave&&age>.32f&&age<1.07f)||playful>.89f;
+            bool joy=pet||act==Act.Spin||nuzzle>.1f||(fond>.8f&&drift>.93f);
+            bool shut=sleepy||nod>.83f;
             float kick=sitting?Sin(time*6)*22:lifted?Sin(age*16)*25:flying?22:0;
-            l.Pose(-kick,0,sitting?-23+kick:0);
-            r.Pose(kick,0,sitting?-23-kick:0);
-            coat.Pose(sleepy?-3:breath*.9f,0,(sitting?-10:5)*breath+(sitting?36:0));
-            face.Pose(sleepy?-7+drift*2:wave?5*beat:pet?Sin(age*8)*4:lifted?4:-lookX*.18f+drift*1.5f,0,sleepy?25+breath*10:0);
-            hat.Pose(1.35f*drift+(pet?Sin(age*13)*3:0),0,-trail*.57f-press*120+breath*6);
-            locks.Pose(drift*1.4f+trail*.035f);
+            float tap=playful*Sin(age*10);
+            l.Pose(-kick-10*tap,0,(sitting?-23+kick:0)-Max(0,tap)*32);
+            r.Pose(kick+10*tap,0,(sitting?-23-kick:0)-Max(0,-tap)*32);
+            float sway=rub*1.2f-peek*toward*1.6f+tap*1.3f+fond*drift;
+            coat.Pose((sleepy?-3:breath*.9f)+sway,0,(sitting?-10:5)*breath+(sitting?36:0)-ask*8);
+            float tilt=sleepy?-7+drift*2:wave?5*beat:pet?Sin(age*8)*4:lifted?4:-lookX*.18f+drift*1.5f;
+            tilt+=toward*(ask*5.5f-peek*5.2f+cross*3-curious*3.8f)+rub*5+fond*drift*2.5f-nod*4;
+            face.Pose(tilt,-rub*10+peek*toward*8,sleepy?25+breath*10:nod*18+Abs(rub)*7-peek*6);
+            float follow=nuzzle*Sin(age*7.1f-.8f);
+            hat.Pose(1.35f*drift+(pet?Sin(age*13)*3:0)+follow*2,0,-trail*.57f-press*120+breath*6);
+            locks.Pose(drift*1.4f+trail*.035f+follow*1.8f);
             float wing=lifted?45+Sin(age*17)*12:flying?46:pet?44+15*Sin(age*12):grumpy?18:3*drift;
-            handL.Pose(-wing);handR.Pose(wave?(89+Sin(age*15)*22)*Min(1,beat*4):wing);
-            eyeL.Show(!sleepy&&!joy&&!grumpy);eyeR.Show(!sleepy&&!joy&&!grumpy&&!winkNow);
-            eyeL.Pose(0,lookX,lookY,1,blink);eyeR.Pose(0,lookX,lookY,1,blink);
-            brows.Pose(0,0,amazed?-18:sleepy?18:0);
-            starL.Show(amazed&&blink>.6f);starR.Show(amazed&&blink>.6f);
-            starL.Pose(0,lookX,lookY);starR.Pose(0,lookX,lookY);
-            happy.Show(joy);closed.Show(sleepy);wink.Show(winkNow);squint.Show(grumpy);
-            blush.Show(pet||grumpy||wave);
-            mouth.Show(!amazed&&!joy&&!wave&&!grumpy);
-            grin.Show(joy||wave);grin.Pose(0,0,0,1,.78f+.22f*Sin(age*14));
-            open.Show(amazed);pout.Show(grumpy);
+            wing+=invite*(24+4*breath)+nuzzle*42+playful*22;
+            float beckon=invite*12+ask*(51+19*Sin(age*15));
+            handL.Pose(-wing-(flip?0:beckon)+rub*12);
+            handR.Pose(wave?(89+Sin(age*15)*22)*Min(1,beat*4):wing+(flip?beckon:0)+rub*12);
+
+            bool eyes=!shut&&!joy&&!grumpy;
+            float x=Lerp(lookX,toward*11,peek*.65f);
+            float y=Lerp(lookY,-6,invite*.46f+peek*.35f);
+            float eyeHeight=blink*(1+.065f*invite+.04f*curious-.43f*nod);
+            eyeL.Show(eyes);eyeR.Show(eyes&&!winkNow);
+            eyeL.Pose(0,x,y,1,eyeHeight);eyeR.Pose(0,x,y,1,eyeHeight);
+            brows.Pose(0,0,amazed?-18:sleepy?18:12*nod+7*cross-10*invite-9*curious-6*peek);
+            bool sparkle=eyes&&blink>.6f&&(amazed||invite>.45f||curious>.85f);
+            starL.Show(sparkle);starR.Show(sparkle&&!winkNow);
+            float glint=1+invite*.13f*Sin(age*7);
+            starL.Pose(0,x,y,glint,glint);starR.Pose(0,x,y,glint,glint);
+            happy.Show(joy);closed.Show(shut);wink.Show(winkNow);squint.Show(grumpy);
+            blush.Show(pet||grumpy||wave||invite>.32f||nuzzle>.1f||fond>.35f);
+            bool smallO=amazed||ask>.64f||peek>.68f||nod>.91f;
+            bool smiling=joy||wave||winkNow;
+            mouth.Show(!smallO&&!smiling&&!grumpy);
+            grin.Show(smiling);grin.Pose(0,0,0,1,.78f+.22f*Sin(age*14));
+            open.Show(smallO);pout.Show(grumpy);
         }
         public void Dispose()
         {

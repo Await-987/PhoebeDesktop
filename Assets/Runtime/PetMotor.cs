@@ -6,7 +6,7 @@ using Rng = UnityEngine.Random;
 namespace Phoebe
 {
     // Feet use native desktop coordinates (positive Y goes down).
-    internal sealed class PetMotor
+    internal sealed partial class PetMotor
     {
         internal Act Action { get; private set; }
         internal float Age { get; private set; }
@@ -24,6 +24,7 @@ namespace Phoebe
         readonly Action<string> emit;
         IntPtr floor, goal;
         Ledge support, ladder;
+        int commandOnLanding;
         bool approaching, wall, edgeLeft, intro=true;
         float duration=1, nextSleep, surveyTime, arcHeight;
         Vector2 start, end;
@@ -36,9 +37,11 @@ namespace Phoebe
         float platformLeft=>OnFloor?minX:support.Left+margin;
         float platformRight=>OnFloor?maxX:support.Right-margin;
 
-        internal PetMotor(DesktopSurfaces surfaces,float zoom,Action<string> emit)
+        internal PetMotor(DesktopSurfaces surfaces,float zoom,Action<string> emit,
+                          Action<string,float> say=null,int bond=0,bool allowsVisits=true)
         {
             this.surfaces=surfaces;this.emit=emit;
+            this.say=say;Mind=new PetMind(bond,allowsVisits);
             Zoom=zoom;Scan();
             Feet=new Vector2(Lerp(minX,maxX,.67f),Bounds.yMax);
             Begin(Act.Wave,1.85f);
@@ -48,8 +51,8 @@ namespace Phoebe
             Action=act;Age=0;duration=Max(.001f,span);nextSleep=0;
             switch(act)
             {
-                case Act.Wave:case Act.Spin:emit("stars");break;
-                case Act.Love:emit("love");break;
+                case Act.Wave:case Act.Spin:case Act.Invite:emit("stars");break;
+                case Act.Love:case Act.Nuzzle:emit("love");break;
                 case Act.Pout:case Act.Lift:emit("surprise");break;
                 case Act.Landing:emit("land");break;
             }
@@ -69,7 +72,7 @@ namespace Phoebe
 
         void Follow()
         {
-            if(Held)return;
+            if(Held||Floating)return;
             if(Action==Act.Climb||Action==Act.Vault||approaching)
             {
                 if(!wall)
@@ -95,7 +98,7 @@ namespace Phoebe
             if(!OnFloor)
             {
                 if(!Find(floor,out var live)){Fall();return;}
-                var delta=new Vector2(live.Left-support.Left,live.Top-support.Top);
+                var delta=new Vector2(live.FrameLeft-support.FrameLeft,live.Top-support.Top);
                 support=live;Feet+=delta;start+=delta;end+=delta;
                 if(Feet.x<platformLeft-2||Feet.x>platformRight+2){Fall();return;}
                 if(Action==Act.Walk)end.x=Clamp(end.x,platformLeft,platformRight);
@@ -108,7 +111,8 @@ namespace Phoebe
             start=Feet;
             end=new Vector2(Clamp(target,platformLeft,platformRight),Feet.y);
             Facing=end.x<Feet.x?-1:1;
-            Begin(Act.Walk,Max(.16f,Abs(end.x-Feet.x)/(Zoom*(approaching?232:140))));
+            float pace=Visiting?345:approaching?232:Mind.Feeling==Mood.Playful?198:Mind.Energy<.4f?109:148;
+            Begin(Act.Walk,Max(.16f,Abs(end.x-Feet.x)/(Zoom*pace)));
         }
         internal void Resize(float zoom)
         {
@@ -117,19 +121,20 @@ namespace Phoebe
         }
         internal void Drag(Vector2 point)
         {
-            if(!Held){intro=false;approaching=false;floor=IntPtr.Zero;Begin(Act.Lift,1);}
+            if(!Held)
+            {
+                commandOnLanding=0;
+                CancelVisit();ClearLine();Mind.Postpone(35);
+                intro=false;approaching=false;floor=IntPtr.Zero;Begin(Act.Lift,1);
+            }
             Feet=Constrain(point);
         }
         internal void Drop(){if(Held){Scan();Fall();}}
-        internal void Pat(bool sulk)
-        {
-            intro=false;approaching=false;
-            if(!Grounded){emit("love");return;}
-            Begin(sulk?Act.Pout:Act.Love,sulk?1.26f:1.55f);
-        }
-        bool Grounded=>Action!=Act.Climb&&Action!=Act.Jump&&Action!=Act.Drop&&Action!=Act.Vault&&!Held;
+        bool Grounded=>Action!=Act.Climb&&Action!=Act.Jump&&Action!=Act.Drop&&Action!=Act.Vault
+                       &&Action!=Act.WindUp&&!Held&&!Floating;
         void Fall(bool toGround=false)
         {
+            if(Visiting)CancelVisit();
             approaching=false;floor=goal=IntPtr.Zero;
             start=Feet=Constrain(Feet);
             end=new Vector2(Feet.x,Bounds.yMax);
@@ -237,48 +242,80 @@ namespace Phoebe
         }
         internal void Command(int cmd)
         {
+            if(cmd==12)
+            {
+                Mind.SetVisits(!Mind.AllowsVisits);
+                if(!Mind.AllowsVisits)
+                {
+                    if(Visiting)Fall();
+                    CancelVisit();ClearLine();
+                }
+                return;
+            }
+            commandOnLanding=0;
+            if(cmd==11){Call();return;}
             intro=false;
-            if(cmd==1){Paused=!Paused; if(Paused&&Grounded){approaching=false;Begin(Act.Idle,1);}return;}
+            bool airborne=Floating||visit==Visit.Rising||approaching&&Action==Act.Jump;
+            CancelVisit();ClearLine();
+            if(cmd==1)
+            {
+                Paused=!Paused;
+                if(airborne){Fall();return;}
+                if(Paused)
+                {
+                    approaching=false;
+                    if(Grounded)Begin(Act.Idle,1);
+                    else if(Action==Act.Climb)Fall();
+                }
+                return;
+            }
+            Mind.Postpone(30);
             if(cmd==3){Approach(true);return;}
             if(cmd==6){Fall(true);return;}
-            if(!Grounded){Fall();return;}
+            if(!Grounded||airborne)
+            {
+                if(cmd==2||cmd==4||cmd==5)commandOnLanding=cmd;
+                Fall();
+                return;
+            }
             approaching=false;
             switch(cmd)
             {
-                case 2:Bounce(!OnFloor&&Feet.y-topLimit<50);break;
-                case 4:Begin(Act.Doze,16);break;
+                case 2:Mind.Play();Bounce(!OnFloor&&Feet.y-topLimit<50);break;
+                case 4:Begin(Act.Doze,16);Line("就眯一小会儿…");break;
                 case 5:Begin(Act.Wave,2);break;
             }
         }
-        int step, ledgeStep;
+        int ledgeStep;
         void Think()
         {
-            if(Paused){Begin(Act.Idle,2);return;}
+            if(Paused||requested){Begin(Act.Idle,2);return;}
             if(intro){intro=false;Walk(Feet.x-155*Zoom);return;}
-            if(!OnFloor)
+            if(Mind.Grumpy){Begin(Act.Sulk,3.2f);return;}
+            if(OnFloor)ledgeStep=0;
+            var plan=Mind.Choose(!OnFloor,Away);
+            if(!OnFloor&&ledgeStep++>=2&&plan!=Pastime.Nap&&!Away)plan=Pastime.Sit;
+            switch(plan)
             {
-                if(ledgeStep++==0&&platformRight-platformLeft>45)
-                {Walk(Feet.x<(.5f*(platformLeft+platformRight))?platformRight:platformLeft);return;}
-                Begin(Act.Sit,3.8f);return;
-            }
-            ledgeStep=0;
-            switch(step++%8)
-            {
-                case 0:Approach(false);break;
-                case 1:Begin(Act.Spin,1.32f);break;
-                case 2:case 6:
-                    float direction=Feet.x<Bounds.center.x?1:-1;
+                case Pastime.Explore:Mind.Explore();Approach(false);break;
+                case Pastime.Spin:Mind.Play();Begin(Act.Spin,1.32f);break;
+                case Pastime.Stroll:
+                    if(platformRight-platformLeft<45*Zoom){Begin(Act.Sit,3.8f);break;}
+                    float direction=Feet.x<(platformLeft+platformRight)*.5f?1:-1;
                     Walk(Feet.x+direction*Zoom*Rng.Range(175,380));break;
-                case 3:Bounce(false);break;
-                case 4:Begin(Act.Look,3.6f);break;
-                case 5:Approach(false);break;
-                default:Begin(Rng.value<.45f?Act.Doze:Act.Wave,Rng.Range(2.7f,5.2f));break;
+                case Pastime.Jump:Mind.Play();Bounce(!OnFloor&&Feet.y-topLimit<50);break;
+                case Pastime.Sit:Begin(Act.Sit,Rng.Range(4f,7f));break;
+                case Pastime.Watch:Begin(Act.Look,Away?8:3.6f);break;
+                case Pastime.Peek:Facing=pointer.x<Feet.x?-1:1;Begin(Act.Peek,2.1f);break;
+                case Pastime.Nap:Begin(Act.Doze,Rng.Range(12f,18f));break;
+                default:Begin(Act.Wave,2.2f);break;
             }
         }
         internal void Tick(float dt)
         {
             surveyTime-=dt;
             if(surveyTime<=0){Scan();Follow();}
+            SocialTick(dt);
             var before=Feet;Age+=dt;
             float p=Progress;
             switch(Action)
@@ -298,9 +335,20 @@ namespace Phoebe
                     if(Age>=nextSleep){emit("sleep");nextSleep=Age+.93f;}
                     break;
             }
+            if(Floating)Feet=meetingPoint+Vector2.down*(Zoom*4*Sin(Age*3.6f));
             Feet=Constrain(Feet);
             SpeedY=Clamp((Feet.y-before.y)/Max(.001f,dt),-1300,1300);
             if(p<1||Held)return;
+            if(visit==Visit.Walking){Rise();return;}
+            if(visit==Visit.Rising){Arrive();return;}
+            if(Floating)
+            {
+                bool missed=visit==Visit.Waiting;
+                if(missed)Mind.Unanswered();
+                Fall();
+                if(missed)Line("那我去玩啦～",1.75f);
+                return;
+            }
             switch(Action)
             {
                 case Act.Climb:PullUp();break;
@@ -309,12 +357,14 @@ namespace Phoebe
                     if(approaching){ScaleEdge();break;}
                     Land();break;
                 case Act.Walk:case Act.Landing:
+                    if(commandOnLanding!=0){Command(commandOnLanding);break;}
                     if(approaching){ScaleEdge();break;}
                     Begin(Act.Idle,Rng.Range(.95f,2.2f));break;
                 case Act.Idle:Think();break;
                 case Act.Wave:if(intro){Think();break;}goto default;
-                case Act.Sit:if(!OnFloor&&!Paused){Bounce(true);break;}goto default;
-                case Act.Pout:Begin(Act.Love,1.15f);break;
+                case Act.Sit:if(!OnFloor&&!Paused&&!Away){Bounce(true);break;}goto default;
+                case Act.Pout:Begin(Act.Sulk,4.2f);break;
+                case Act.Sulk:if(Mind.Grumpy)Begin(Act.Idle,1.9f);else Begin(Act.Peek,1.8f);break;
                 default:Begin(Act.Idle,Rng.Range(.9f,2f));break;
             }
         }

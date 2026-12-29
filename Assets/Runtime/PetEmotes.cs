@@ -83,6 +83,13 @@ namespace Phoebe
                     Add(Mark.Zed, 84, 61, 32, 66, 30, 0, 2.45f, -9);
                     break;
                 case "surprise":
+                    // The last tap's hearts should not keep flying through a pout.
+                    for(int i=0;i<pool.Length;i++)
+                    {
+                        if(pool[i].life==0||pool[i].mark!=Mark.Heart&&pool[i].mark!=Mark.Zed)continue;
+                        pool[i].life=0;
+                        pool[i].view.enabled=false;
+                    }
                     Add(Mark.Bang, 77, 80, 11, 22, 42, 0, .88f, -15);
                     Add(Mark.Spark, 95, 68, 18, 11, 17, .08f, .58f);
                     Add(Mark.Spark, 54, 99, 5, 17, 14, .12f, .55f);

@@ -10,6 +10,7 @@ namespace Phoebe
         [SerializeField] Texture2D previewDesk;
         [SerializeField] Camera portrait;
         const string ScalePref = "Phoebe.Zoom";
+        const string BondPref="Phoebe.Bond", VisitsPref="Phoebe.Visits";
         int scale, size;
         float Zoom => size/320f;
         bool desktop;
@@ -19,12 +20,13 @@ namespace Phoebe
         Color32[] buffer;
         PhoebeRig rig;
         PetEmotes particles;
+        PetBubble bubble;
         PetMotor motor;
         Transform actor;
         int x0, y0;
         bool pressed, menuHeld, wasLeft, wasRight;
-        float lastPat=-10;
-        int streak;
+        float pressTime;
+        int savedBond;
         Vector2 downAt, offset;
 
         [StructLayout(LayoutKind.Sequential)] struct NativePoint {internal int x,y;}
@@ -44,6 +46,7 @@ namespace Phoebe
                 actor.SetParent(transform,false);
                 rig=new PhoebeRig(actor);
                 particles=new PetEmotes(actor);
+                bubble=new PetBubble(actor);
                 portrait.orthographic=true;
                 portrait.clearFlags=CameraClearFlags.SolidColor;
                 portrait.allowHDR=false;
@@ -63,7 +66,9 @@ namespace Phoebe
                     scale=100;size=320;
                     CreatePreview();
                 }
-                motor=new PetMotor(new DesktopSurfaces(desktop),Zoom,particles.Burst);
+                savedBond=desktop?PlayerPrefs.GetInt(BondPref,0):0;
+                motor=new PetMotor(new DesktopSurfaces(desktop),Zoom,particles.Burst,bubble.Say,savedBond,
+                    !desktop||PlayerPrefs.GetInt(VisitsPref,1)!=0);
                 UpdateOrigin();
             }
             catch(Exception ex){Fail(ex);}
@@ -155,10 +160,13 @@ namespace Phoebe
                 if(Input.GetKeyDown(KeyCode.S))motor.Command(4);
                 if(Input.GetKeyDown(KeyCode.P))motor.Command(1);
                 if(Input.GetKeyDown(KeyCode.W))motor.Command(5);
+                if(Input.GetKeyDown(KeyCode.F))motor.Command(11);
+                if(Input.GetKeyDown(KeyCode.Q))motor.Command(12);
             }
+            motor.Observe(mouse,over,left||right);
             if(!wasLeft&&left&&over&&!menuHeld)
-            {pressed=true;downAt=mouse;offset=motor.Feet-mouse;}
-            if(pressed&&left&&(motor.Held||(mouse-downAt).sqrMagnitude>25))
+            {pressed=true;downAt=mouse;offset=motor.Feet-mouse;pressTime=Time.unscaledTime;}
+            if(pressed&&left&&(motor.Held||(mouse-downAt).sqrMagnitude>64*Zoom*Zoom))
                 motor.Drag(mouse+offset);
             if(pressed&&!left)
             {
@@ -166,19 +174,29 @@ namespace Phoebe
                 if(motor.Held)motor.Drop();
                 else
                 {
-                    float now=Time.unscaledTime;
-                    streak=now-lastPat<.8f?streak+1:1;lastPat=now;
-                    motor.Pat(streak%4==0);
+                    motor.Pat(Time.unscaledTime-pressTime>=.65f);
+                    if(desktop&&motor.Mind.Bond!=savedBond)
+                    {
+                        savedBond=motor.Mind.Bond;
+                        PlayerPrefs.SetInt(BondPref,savedBond);
+                        PlayerPrefs.Save();
+                    }
                 }
             }
             if(right&&!wasRight&&over&&!pressed)menuHeld=true;
             if(menuHeld&&!right)
             {
                 menuHeld=false;
-                int cmd=desktop?window.Popup((int)mouse.x,(int)mouse.y,motor.Paused,scale):3;
+                int cmd=desktop?window.Popup((int)mouse.x,(int)mouse.y,motor.Paused,scale,
+                    motor.Mind.Status,motor.Mind.AllowsVisits):3;
                 if(cmd==7){Application.Quit();return;}
                 if(cmd>=8&&cmd<=10)ApplySize(75+25*(cmd-8));
                 else if(cmd>0)motor.Command(cmd);
+                if(desktop&&cmd==12)
+                {
+                    PlayerPrefs.SetInt(VisitsPref,motor.Mind.AllowsVisits?1:0);
+                    PlayerPrefs.Save();
+                }
             }
             wasLeft=left;wasRight=right;
             float dt=Mathf.Min(.06f,Time.unscaledDeltaTime);
@@ -186,8 +204,10 @@ namespace Phoebe
             UpdateOrigin();
             var gaze=(mouse-motor.Feet+Vector2.up*(121*Zoom))/(120*Zoom);
             gaze.x=Mathf.Clamp(gaze.x,-1,1);gaze.y=Mathf.Clamp(gaze.y,-1,1);
-            rig.Draw(motor.Action,motor.Age,motor.Progress,motor.Facing,motor.SpeedY,gaze,dt);
+            rig.Draw(motor.Action,motor.Age,motor.Progress,motor.Facing,motor.SpeedY,gaze,dt,motor.Expression);
             particles.Tick(dt);
+            bubble.Tick(dt,(motor.Feet.y-motor.Bounds.yMin)/Zoom,
+                (motor.Feet.x-motor.Bounds.xMin)/Zoom,(motor.Bounds.xMax-motor.Feet.x)/Zoom);
             if(desktop)
             {
                 var old=RenderTexture.active;
@@ -206,7 +226,7 @@ namespace Phoebe
         void OnDestroy()
         {
             window?.Dispose();window=null;
-            particles?.Dispose();rig?.Dispose();
+            bubble?.Dispose();particles?.Dispose();rig?.Dispose();
             FreeTextures();
         }
     }

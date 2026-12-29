@@ -144,7 +144,7 @@ namespace Phoebe
             if (previous != stockBitmap && !DeleteObject(previous)) throw Error("Release previous DIB");
         }
 
-        internal int Popup(int x, int y, bool paused, int scale)
+        internal int Popup(int x, int y, bool paused, int scale, string status, bool visits)
         {
             CheckAccess();
             using (PixelCoordinates.Enter())
@@ -153,7 +153,11 @@ namespace Phoebe
                 if (menu == IntPtr.Zero) throw Error("CreatePopupMenu");
                 try
                 {
+                    if(!AppendMenuW(menu,1,new UIntPtr(13u),"菲比  ·  "+status))throw Error("AppendMenuW");
+                    Add(menu, 11, "来找我玩");
+                    Add(menu, 12, "允许主动来找我",visits);
                     Add(menu, 1, paused ? "恢复自动活动" : "暂停自动活动");
+                    Add(menu, 0, null);
                     Add(menu, 2, "蹦一蹦");
                     Add(menu, 3, "爬窗口");
                     Add(menu, 4, "小睡");
