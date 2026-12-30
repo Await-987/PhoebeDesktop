@@ -270,6 +270,7 @@ namespace Phoebe
                 pixels.ReadPixels(new Rect(0,0,Width,Height),0,0,false);
                 File.WriteAllBytes(Path.Combine(directory,"Hands.png"),pixels.EncodeToPNG());
                 rigs[0].CheckArms();
+                rigs[0].CheckTurn();
             }
             finally
             {
@@ -301,16 +302,27 @@ namespace Phoebe
         {
             const float dt=1f/60;
             int checks=0;
+            Vector3 Glove(Arm hand)=>coat.t.TransformPoint(hand.Position.x-coat.origin.x,coat.origin.y-hand.Position.y,0);
             foreach(int direction in new[]{-1,1})
             {
                 float sign=-direction;
                 var arm=direction<0?leftArm:rightArm;
+                // Release while swaying to one side. Compare in world space
+                // so a reset of the body angle cannot hide behind local poses.
+                var gaze=new Vector2(-.72f*direction,0);
+                for(int i=0;i<54;i++)Draw(Act.Lift,0,0,direction,0,gaze,dt);
+                var head=face.t.TransformPoint(0,300,0);
+                var left=Glove(leftArm);
+                var right=Glove(rightArm);
                 for(int frame=-27;frame<110;frame++)
                 {
                     bool flying=frame<0;
                     float t=frame*dt;
                     Draw(flying?Act.HeroDive:Act.HeroLand,flying?t+.45f:t,
                         flying?1+t/.45f:t/1.82f,direction,flying?1000:0,Vector2.zero,dt);
+                    if(frame==-27&&((head-face.t.TransformPoint(0,300,0)).magnitude>1||
+                        (left-Glove(leftArm)).magnitude>1||(right-Glove(rightArm)).magnitude>1))
+                        throw new System.Exception("Head or glove jumped on release");
                     if(leftArm.Active==handL.t.gameObject.activeSelf||rightArm.Active==handR.t.gameObject.activeSelf||
                        knee.t.gameObject.activeInHierarchy==l.t.gameObject.activeInHierarchy||
                        strideBoot.t.gameObject.activeInHierarchy==r.t.gameObject.activeInHierarchy)
@@ -318,6 +330,9 @@ namespace Phoebe
                     if(!flying&&t<=1.12f)
                     {
                         arm.VerifySupport(-SupportOffset*sign,t<=.98f);
+                        var chin=front.t.InverseTransformPoint(face.t.position);
+                        if(Mathf.Abs(chin.x)>30||chin.y<265)
+                            throw new System.Exception($"Chin dropped toward the support fist at {t}: {chin}");
                         if(t<=.98f&&(Mathf.Abs(front.t.InverseTransformPoint(knee.t.position).y)>1||
                            Mathf.Abs(front.t.InverseTransformPoint(strideBoot.t.position).y)>1))
                             throw new System.Exception($"Lost three-point contact at {t}");
@@ -344,7 +359,10 @@ namespace Phoebe
                 (Act.GuardHat,1.9f),(Act.Lift,2.4f),(Act.HighFive,1.6f),(Act.Gift,5),
                 (Act.Shy,2.75f),(Act.Kiss,2.2f),(Act.Giggle,2.1f),(Act.Yawn,2.35f),
                 (Act.Tumble,3.2f),(Act.Catch,1.85f),(Act.Pounce,1.65f),(Act.Read,7.5f),
-                (Act.Tea,4.5f),(Act.Butterfly,5),(Act.Hug,4),(Act.Cookie,4)};
+                (Act.Tea,4.5f),(Act.Butterfly,5),(Act.Hug,4),(Act.Cookie,4),(Act.Volley,PetMotor.TossDuration),
+                (Act.HeartHands,2.6f),(Act.EdgeGrip,1.45f),(Act.Ride,2.15f),(Act.ReachUp,.34f),(Act.ReachUp,.72f),
+                (Act.Snag,.86f),(Act.SwirlSit,2.6f),(Act.WatchCircle,1.6f),
+                (Act.Pray,30),(Act.Fish,30)};
             const float step=1f/60;
             int frames=0,bookFrames=0;
             foreach(var pair in clips)
@@ -355,7 +373,19 @@ namespace Phoebe
                 {
                     var l=leftArm.Position;var r=rightArm.Position;
                     bool lActive=leftArm.Active,rActive=rightArm.Active;
-                    Draw(pair.action,age,age/pair.duration,side,0,Vector2.zero,step);
+                    float p=pair.action==Act.EdgeGrip?Mathf.Clamp01(age/.35f):age/pair.duration;
+                    var gaze=pair.action==Act.WatchCircle?new Vector2(Mathf.Cos(p*6.28f)*side,Mathf.Sin(p*6.28f)):Vector2.zero;
+                    Draw(pair.action,age,p,side,0,gaze,step);
+                    if(pair.action==Act.EdgeGrip&&p>=1)(side<0?leftSide:rightSide).VerifyGrip();
+                    if(pair.action==Act.Pounce||pair.action==Act.Catch||pair.action==Act.Volley||
+                       pair.action>=Act.HeartHands&&pair.action<=Act.WatchCircle&&pair.action!=Act.EdgeGrip)
+                    {
+                        var offset=face.t.localPosition-face.rest;
+                        var scale=face.t.lossyScale;
+                        if(Mathf.Abs(scale.x-scale.y)>.001f||Mathf.Abs(offset.x)>40||Mathf.Abs(offset.y)>35||
+                           Quaternion.Angle(face.t.localRotation,Quaternion.identity)>15)
+                            throw new System.Exception($"Head out of proportion in {pair.action} at {age}: {offset}, {scale}");
+                    }
                     if(pair.action==Act.Read&&props.book.t.gameObject.activeInHierarchy)
                     {
                         leftArm.VerifyBookGrip(props.book);
@@ -377,18 +407,87 @@ namespace Phoebe
             if(bookFrames<760)throw new System.Exception("Book was not visible for both readings.");
             Debug.Log($"PET BOOK GRIPS PASSED: {bookFrames} frames");
         }
+        internal void CheckTurn()
+        {
+            int original=Headwear,count=0;
+            int clip=Clip;
+            try
+            {
+                for(int style=0;style<3;style++)
+                for(int pin=0;pin<=4;pin++)
+                foreach(float duration in new[]{1.32f,1.6f})
+                foreach(int fps in new[]{30,45,60})
+                {
+                    Headwear=style;
+                    Clip=pin;
+                    int last=0,seen=0;
+                    for(int i=0;i<duration*fps;i++)
+                    {
+                        float t=i/(float)fps;
+                        Draw(Act.Spin,t,t/duration,1,0,Vector2.zero,1f/fps);
+                        bool active(Bone part)=>part.t.gameObject.activeInHierarchy;
+                        int views=(active(front)?1:0)+(active(back)?1:0)+
+                                  (active(leftSide.root)?1:0)+(active(rightSide.root)?1:0);
+                        int pose=active(leftSide.root)?1:active(back)?2:active(rightSide.root)?3:t>duration*.5f?4:0;
+                        int k=oblique.Index;
+                        int heads=(active(face)?1:0)+(active(leftSide.profile)?1:0)+(active(rightSide.profile)?1:0)+
+                                  (active(oblique.pivot)?1:0)+(active(back)?1:0);
+                        if(k>=0)seen|=1<<k;
+                        if(heads!=1||!oblique.Matches(style,pin)||k>=0&&(k>=8)!=(t>duration*.5f))
+                            throw new System.Exception($"Invalid oblique view {k} at {t}, hat {style}, clip {pin}");
+                        if(views!=1||pose<last||pose-last>1||
+                           active(frontClip)!=(active(face)&&pin!=0)||
+                           active(sideClip)!=(active(leftSide.profile)&&pin!=0)||
+                           active(turnClip)!=(active(leftCheek)&&pin!=0))
+                            throw new System.Exception($"Invalid turn at {t}, pose {last} to {pose}, hat {style}, clip {pin}");
+                        if(active(face)&&t/duration>.14f&&t/duration<.85f&&
+                           Mathf.Abs(body.InverseTransformPoint(locks.t.position).x+10)>15)
+                            throw new System.Exception($"Turn head drifted away from collar at {t}, hat {style}");
+                        last=pose;
+                        count++;
+                    }
+                    if(last!=4)throw new System.Exception("Turn did not return to the front");
+                    // A fast 30 fps spin may skip drawings, but both sides
+                    // must pass through shallow, middle and steep angles.
+                    foreach(int mask in new[]{0x03,0x1c,0xe0,0x0300,0x1c00,0xe000})
+                        if((seen&mask)==0)throw new System.Exception($"Skipped oblique views {mask} at {fps} fps");
+                    if(fps>=45&&seen!=0xffff)throw new System.Exception($"Missing turn drawing {seen}");
+                    foreach(float p in new[]{1f,.23f,.27f,.31f,.41f,.57f,.67f,.71f,.75f})
+                    {
+                        Draw(Act.Spin,p*duration,p,1,0,Vector2.zero,1f/fps);
+                        Headwear=(style+1)%3;Clip=(pin+1)%5;
+                        if(!oblique.Matches(Headwear,Clip))throw new System.Exception("Turn outfit did not change");
+                        if(Clip!=0)
+                            foreach(var b in new[]{frontClip,sideClip,turnClip})
+                                if(b.t.GetComponentInChildren<SpriteRenderer>(true).sprite!=ClipIcon(Clip))
+                                    throw new System.Exception("Pin does not match journal icon");
+                        Headwear=style;Clip=pin;
+                        Draw(Act.Idle,0,0,1,0,Vector2.zero,1f/fps);
+                        VerifyRest();
+                    }
+                }
+            }
+            finally {Headwear=original;Clip=clip;}
+            Debug.Log($"PET SPIN AND HEADWEAR PASSED: {count} frames");
+        }
         internal void VerifyRest()
         {
-            if(!front.t.gameObject.activeSelf||!handL.t.gameObject.activeInHierarchy||
+            if(oblique.Index!=-1||!oblique.Matches(Headwear,Clip)||
+                leftCheek.t.gameObject.activeSelf||rightCheek.t.gameObject.activeSelf||
+                !front.t.gameObject.activeSelf||!handL.t.gameObject.activeInHierarchy||
                 !handR.t.gameObject.activeInHierarchy||!brows.t.gameObject.activeInHierarchy||
                 ledgeMask&&ledgeMask.enabled||pastime!=null&&pastime.root.t.gameObject.activeSelf||
+                work!=null&&work.root.t.gameObject.activeSelf||
                 props.book.t.gameObject.activeSelf||landing!=null&&landing.t.gameObject.activeSelf||
+                heldHeart!=null&&heldHeart.t.gameObject.activeSelf||props.worry.t.gameObject.activeSelf||
+                props.spiralL.t.gameObject.activeSelf||props.spiralR.t.gameObject.activeSelf||
                 !l.t.gameObject.activeSelf||!r.t.gameObject.activeSelf)
                 throw new System.Exception("A hand, face or the window mask was not reset.");
             foreach(var ink in front.t.GetComponentsInChildren<SpriteRenderer>())
             {
                 string n=ink.sprite.name;
-                if(n=="grasp"||n=="openMitt"||n=="armBand"||n=="armEnd"||n=="mitt"||n=="quilt"||n=="teardrop"||n=="focus")
+                if(n=="grasp"||n=="openMitt"||n=="armBand"||n=="armEnd"||n=="armFold"||n=="mitt"||
+                   n=="bookMitt"||n=="bookSleeve"||n=="quilt"||n=="teardrop"||n=="focus")
                     throw new System.Exception("Extra layer after interruption: "+n);
             }
         }

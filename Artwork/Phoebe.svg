@@ -13,6 +13,9 @@
 </g>
 <g id="fb-hand">
 <path d="M242 846C229 871 212 908 243 923Q266 936 278 914Q290 924 302 911L314 875Z" fill="#4d2821" stroke="#1a0000"/>
+<use xlink:href="#piece-bookSleeve"/>
+</g>
+<g id="piece-bookSleeve">
 <path d="M339 655Q284 684 224 857L296 892L384 708Z" fill="#fffefa"/>
 <path d="M234 833L308 869M291 710Q300 733 338 747" stroke-width="13"/>
 </g>
@@ -45,13 +48,17 @@
 </g>
 
 </g>
+<!-- The outer tail passes behind the sleeve. Only the embroidered end sits on the coat. -->
+<g id="piece-rearSash">
+<path fill="url(#fb-ribbon)" d="M365 640Q244 691 234 744L210 817L245 798L274 812L344 703L372 680Z"/>
+</g>
 <g id="piece-sleeve">
 <g class="arm-l"><use xlink:href="#fb-hand"/></g>
 </g>
 <g id="piece-coat">
 <path fill="#fffdf9" d="M341 644L530 633L571 698L616 896L545 917L516 920L508 831L488 917H418L406 858L382 915L293 894Z"/>
 <path fill="#543935" d="M366 629L448 691L493 771L541 640Z"/>
-<path fill="url(#fb-ribbon)" d="M365 640Q246 703 250 743L232 819L258 800L283 808L344 703L372 680L355 701Q350 766 369 828L410 798L446 821L440 661L407 641Z"/>
+<path fill="url(#fb-ribbon)" d="M372 640Q343 723 369 828L410 798L446 821L440 641Z"/>
 <path fill="#313572" d="M445 706Q462 776 535 714Q529 778 480 772Q454 768 445 735Z"/>
 <path d="M475 767Q495 795 551 815M539 830L518 911L521 933L538 913L552 825" stroke-width="13" fill="#5e4344"/>
 <g fill="#ffe5a5" stroke-width="11"><circle cx="484" cy="782" r="16"/><circle cx="555" cy="821" r="16"/><path d="M440 643L448 670L466 678L451 688L442 708L433 688L415 681L434 672Z"/></g>
@@ -171,8 +178,8 @@
 </g>
 <g id="piece-rightSash">
 <path fill="#563933" d="M497 645L572 646L595 736L533 727Z"/>
-<path fill="url(#fb-ribbon)" d="M553 649Q625 685 641 750L666 830L634 804L607 833L583 748L568 797L544 781L516 801Q509 718 529 675Z"/>
-<path d="M550 745l10 8 13-18" stroke="#bfebff" stroke-width="9"/>
+<path fill="url(#fb-ribbon)" d="M553 649Q625 685 641 750L666 830L634 804L607 833Q589 747 544 683Z"/>
+<path d="M607 762l10 7 9-17" stroke="#bfebff" stroke-width="8"/>
 <path fill="#ffebac" stroke-width="10" d="M569 630L579 659L599 667L580 680L572 707L561 680L542 669L561 656Z"/>
 </g>
 <g id="piece-sideBoot">
@@ -257,10 +264,13 @@
 <g id="piece-mitt">
 <path fill="#fffdf7" stroke-width="13" d="M184 812Q182 837 209 855Q232 872 260 844L247 806Z"/>
 <path fill="#f0d5bb" stroke="none" d="M192 819Q209 844 243 841L250 834L245 817Z"/>
+<use xlink:href="#piece-bookMitt"/>
+</g>
+<g id="piece-bookMitt">
 <path fill="#4d2821" stroke="#1a0000" stroke-width="14" d="M201 825C165 801 174 754 206 751Q228 748 229 778C245 761 272 780 257 804Q246 823 225 828Q213 832 201 825Z"/>
 <path fill="none" stroke="#1a0000" stroke-width="8" d="M229 778Q222 786 222 796"/>
 </g>
 
 </defs>
-<g id="front-preview"><use xlink:href="#piece-boot"/><use xlink:href="#piece-boot" x="134"/><use xlink:href="#piece-hat"/><use xlink:href="#piece-locks"/><use xlink:href="#piece-sleeve"/><use xlink:href="#piece-sleeve" transform="translate(893 0) scale(-1 1)"/><use xlink:href="#piece-coat"/><use xlink:href="#piece-face"/><use xlink:href="#piece-eyes"/><use xlink:href="#piece-eyes" transform="translate(855 0) scale(-1 1)"/><use xlink:href="#piece-brow"/><use xlink:href="#piece-smile"/></g>
+<g id="front-preview"><use xlink:href="#piece-boot"/><use xlink:href="#piece-boot" x="134"/><use xlink:href="#piece-hat"/><use xlink:href="#piece-locks"/><use xlink:href="#piece-rearSash"/><use xlink:href="#piece-sleeve"/><use xlink:href="#piece-sleeve" transform="translate(893 0) scale(-1 1)"/><use xlink:href="#piece-coat"/><use xlink:href="#piece-face"/><use xlink:href="#piece-eyes"/><use xlink:href="#piece-eyes" transform="translate(855 0) scale(-1 1)"/><use xlink:href="#piece-brow"/><use xlink:href="#piece-smile"/></g>
 </svg>

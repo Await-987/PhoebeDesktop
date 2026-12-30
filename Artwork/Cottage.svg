@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="768" viewBox="0 0 512 384" stroke-linecap="round" stroke-linejoin="round" fill="none">
+<!-- Upper two thirds (y=0…256): cutaway cottage. Bottom row: freestanding
+     items at 128 units each. Rebuild with sharp('Artwork/Cottage.svg').png().toFile('Assets/Resources/Cottage.png'). -->
+<defs>
+ <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#ffd492"/><stop offset=".47" stop-color="#fff3d3"/><stop offset="1" stop-color="#fbd7a0"/></linearGradient>
+ <linearGradient id="wood" x2=".05" y2="1"><stop stop-color="#fff3cb"/><stop offset="1" stop-color="#efaa73"/></linearGradient>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#6ec3f4"/><stop offset="1" stop-color="#d2f6ff"/></linearGradient>
+ <linearGradient id="roof" x2=".12" y2="1"><stop stop-color="#92b6f5"/><stop offset=".5" stop-color="#658ee2"/><stop offset="1" stop-color="#3b57a5"/></linearGradient>
+ <linearGradient id="shade" x2=".2" y2="1"><stop stop-color="#ffe2d9"/><stop offset="1" stop-color="#ff8f85"/></linearGradient>
+ <linearGradient id="rug" x2="0" y2="1"><stop stop-color="#81cfda"/><stop offset="1" stop-color="#4ba7c7"/></linearGradient>
+ <linearGradient id="gold" x2=".19" y2="1"><stop stop-color="#fff5b5"/><stop offset=".6" stop-color="#ffcd67"/><stop offset="1" stop-color="#fa9139"/></linearGradient>
+ <linearGradient id="red" x2=".28" y2="1"><stop stop-color="#ffa28c"/><stop offset="1" stop-color="#d4475a"/></linearGradient>
+ <linearGradient id="leaf" x2=".85" y2=".66"><stop stop-color="#c9e77d"/><stop offset="1" stop-color="#53a760"/></linearGradient>
+ <linearGradient id="fur" x2=".4" y2="1"><stop stop-color="#ffe0a0"/><stop offset="1" stop-color="#d98551"/></linearGradient>
+ <linearGradient id="water" x2="0" y2="1"><stop stop-color="#b0f9ff"/><stop offset="1" stop-color="#4d9be5"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#fffacc" stop-opacity=".98"/><stop offset=".59" stop-color="#ffdd6e" stop-opacity=".7"/><stop offset="1" stop-color="#ffcf65" stop-opacity="0"/></radialGradient>
+ <pattern id="wallpaper" width="34" height="48" patternUnits="userSpaceOnUse">
+  <path d="M5 0V48" stroke="#f2b47c" stroke-width="11" opacity=".25"/>
+  <path d="M22 13L26 20L22 27L18 20Z" fill="#fffcdf" opacity=".7"/>
+ </pattern>
+ <path id="twinkle" d="M0-12C1-4 4-2 10 0C4 1 1 4 0 12C-1 4-4 1-10 0C-4-2-1-4 0-12Z" fill="#fff8c0"/>
+ <path id="star" d="M0-18L5-6L17-5L8 4L11 16L0 10L-11 16L-8 4L-17-5L-5-6Z" fill="url(#gold)"/>
+ <path id="bell" d="M-12 1Q-8-14 0-13Q10-13 12 0L14 6Q11 12 6 8Q1 15-4 9Q-10 14-15 7Z" fill="#ffffeb" stroke="#473653" stroke-width="4"/>
+ <clipPath id="window"><path d="M177 166V120A79 66 0 0 1 335 120V166Z"/></clipPath>
+ <g id="drape" stroke="#523854" stroke-width="3.2">
+  <path d="M165 64Q186 48 215 55Q207 95 177 120Q188 154 186 173Q164 189 146 173Q150 132 162 118Q147 86 165 64Z" fill="url(#shade)"/>
+  <path d="M171 111Q177 88 180 71M196 67Q190 85 178 98M164 132Q155 159 156 168M173 141L177 166" stroke="#cb6678" stroke-width="3"/>
+  <path d="M157 113Q169 119 181 114L179 126Q169 130 157 124Z" fill="#ffce68"/>
+  <circle cx="177" cy="121" r="6.8" fill="#fff6af"/>
+  <path d="M168 67Q156 90 164 101M164 139Q160 152 161 161" stroke="#fff9e9" stroke-width="4"/>
+ </g>
+ <g id="pillar" stroke="#453452" stroke-width="4.5">
+  <rect width="22" height="126" rx="3" fill="url(#wood)"/>
+  <path d="M7 11V110" stroke="#fff1b8" stroke-width="3"/>
+  <path d="M16 19V63M16 70V81" stroke="#c7895d" stroke-width="2"/>
+  <rect x="-2" y="102" width="26" height="26" rx="4" fill="#f4986a"/>
+  <rect x="-3" y="-2" width="28" height="21" rx="4" fill="#da7959"/>
+ </g>
+</defs>
+
+<!-- Hull-shaped foundation and open interior. -->
+<ellipse cx="256" cy="240" rx="234" ry="12" fill="#32243f" opacity=".20"/>
+<g stroke="#412e47" stroke-width="5">
+ <path d="M33 197V71L256 30L479 71V197Z" fill="url(#wall)"/>
+ <path d="M33 197V71L256 30L479 71V197Z" fill="url(#wallpaper)" stroke="none"/>
+ <path d="M34 75L256 32L478 75V100L256 62L34 100Z" fill="#bd7448" opacity=".24" stroke="none"/>
+ <path d="M34 174H478V193H34Z" fill="#db986d" stroke-width="3"/>
+ <path d="M34 190H478L500 228V235Q500 245 489 245H23Q12 245 12 235V228Z" fill="#bf6a53"/>
+ <path d="M34 190H478L500 227Q500 231 495 231H17Q12 231 12 227Z" fill="url(#wood)" stroke-width="4"/>
+ <path d="M30 205H482M26 218H486M100 190L85 205M157 205L146 218M90 218L78 229M431 190L446 204M399 216L411 229" stroke="#d5895f" stroke-width="2.4"/>
+ <path d="M26 225H485" stroke="#ffde9e" stroke-width="4"/>
+ <path d="M28 238H189M214 238H230M324 238H440" stroke="#fda16d" stroke-width="3"/>
+ <use xlink:href="#pillar" x="28" y="72"/>
+ <use xlink:href="#pillar" x="462" y="72"/>
+</g>
+
+<!-- Sunny harbor seen through the arched dormer. -->
+<path d="M171 169V120A85 72 0 0 1 341 120V169Z" fill="#fff7dc" stroke="#533c59" stroke-width="4"/>
+<g clip-path="url(#window)">
+ <rect x="176" y="40" width="160" height="134" fill="url(#sky)"/>
+ <circle cx="294" cy="95" r="23" fill="#fff" opacity=".5"/>
+ <circle cx="294" cy="95" r="18" fill="#ffe18b"/>
+ <path d="M167 108Q173 93 188 98Q191 83 206 88Q221 90 219 100Q233 99 238 109H164M264 119Q270 106 281 111Q290 100 297 110Q308 98 314 111Q329 101 350 112V134Z" fill="#fff"/>
+ <path d="M222 74q6-1 9 5q3-6 9-5M268 83q4 0 7 4q2-5 6-5" stroke="#365d95" stroke-width="2.4"/>
+ <path d="M170 133Q204 109 243 129T306 118L350 110V157H162Z" fill="#83bbba"/>
+ <path d="M170 130Q216 127 240 134T278 128Q312 119 341 127V148H170Z" fill="#599dac"/>
+ <path d="M161 131H345V174H161Z" fill="#54bce2"/>
+ <g stroke="#dbfaff" stroke-width="3">
+  <path d="M180 142H208M194 151H214M234 157H241M279 146H302M295 154H325M280 137H287"/>
+ </g>
+ <g transform="translate(222 132)" stroke="#4c5275" stroke-width="2.6">
+  <path d="M-15 7H17L9 14H-8Z" fill="#ea9777"/><path d="M0 3V-26L-14 3Z" fill="#fffbe9"/><path d="M4-17V3H16Z" fill="#ff8c73"/>
+ </g>
+ <path d="M176 105H337M256 50V170" stroke="#573752" stroke-width="10"/>
+ <path d="M176 105H337M256 50V170" stroke="#fff3cf" stroke-width="5"/>
+</g>
+<rect x="161" y="161" width="190" height="14" rx="6" fill="#ffcd89" stroke="#523854" stroke-width="4"/>
+<use xlink:href="#drape"/><use xlink:href="#drape" transform="translate(512 0) scale(-1 1)"/>
+
+<!-- Tiny landscape, rug, blanket and a place for the aquarium. -->
+<g stroke="#51374b" stroke-width="3.7">
+ <g transform="translate(-1 10) scale(.94)">
+  <rect x="58" y="98" width="41" height="30" rx="5" fill="#ecad77"/>
+  <rect x="62" y="102" width="33" height="22" rx="2" fill="#b9ebff" stroke-width="2"/>
+  <path d="M63 121L74 109L81 115L87 111L94 119V123H63Z" fill="#60a6a1" stroke="none"/>
+  <circle cx="85" cy="107" r="3" fill="#fffaa6" stroke="none"/>
+ </g>
+ <ellipse cx="235" cy="209" rx="122" ry="18" fill="#ae6a64" stroke="none" opacity=".45"/>
+ <ellipse cx="235" cy="207" rx="122" ry="18" fill="url(#rug)"/>
+ <ellipse cx="235" cy="207" rx="108" ry="12" stroke="#fff6bd" stroke-width="3" stroke-dasharray="10 8"/>
+ <path d="M221 207L231 205L235 200L239 205L249 207L239 209L235 214L231 209Z" fill="#fffaf0" stroke="none"/>
+ <ellipse cx="318" cy="216" rx="65" ry="9" fill="#5e3448" stroke="none" opacity=".25"/>
+ <rect x="261" y="187" width="112" height="29" rx="14" fill="#e17a75"/>
+ <ellipse cx="317" cy="194" rx="56" ry="12" fill="#ffaf95"/>
+ <path d="M280 209H301M309 209H316" stroke="#ffcba8"/>
+ <path d="M388 189V207M454 189V207" stroke-width="10"/>
+ <rect x="379" y="169" width="82" height="31" rx="5" fill="#eeaa70"/>
+ <rect x="373" y="164" width="94" height="13" rx="4" fill="#ffd792"/>
+ <path d="M411 188H429" stroke-width="5"/>
+ <path d="M379 169H448" stroke="#fff1ca" stroke-width="3"/>
+</g>
+
+<!-- A blue tiled roof, tiny chimney and brass star above the main window. -->
+<g stroke="#3d3153">
+ <g stroke-width="4.5">
+  <rect x="378" y="20" width="47" height="48" rx="6" fill="#db7066"/>
+  <path d="M380 36H424M403 37V47" stroke="#ab5254" stroke-width="3"/>
+  <rect x="371" y="14" width="61" height="16" rx="5" fill="#ffae8a"/>
+ </g>
+ <path d="M16 76L47 45L170 42L243 15Q256 10 269 15L342 42L465 45L496 76Q500 84 494 88H372L256 47L140 88H18Q12 84 16 76Z" fill="url(#roof)" stroke-width="6"/>
+ <path d="M54 53L149 51M362 51L456 53M183 47L245 24M267 24L327 47" stroke="#c7e6ff" stroke-width="4"/>
+ <path d="M82 52L67 78M119 52L108 79M149 52L144 73M393 52L405 79M430 52L445 79M363 52L369 74" stroke="#4b5794" stroke-width="3"/>
+ <path d="M14 77H138L248 36Q256 33 264 36L374 77H498Q504 86 497 91H370L256 49L142 91H16Q8 89 14 77Z" fill="#fff2c3" stroke-width="4.5"/>
+ <path d="M162 72L248 40Q256 37 264 40L350 72" stroke="#f7b969" stroke-width="3"/>
+ <circle cx="256" cy="40" r="24" fill="#4662ae" stroke-width="4"/>
+ <use xlink:href="#star" x="256" y="39" stroke-width="2.3"/>
+</g>
+
+<!-- 0. Lily of the valley -->
+<g transform="translate(0 256)" stroke="#452d40" stroke-width="5">
+ <ellipse cx="63" cy="116" rx="42" ry="7" fill="#583543" opacity=".18" stroke="none"/>
+ <path d="M62 86Q13 81 10 25Q50 23 62 86M61 82Q66 34 113 36Q117 75 61 82Z" fill="url(#leaf)"/>
+ <path d="M56 82L25 46M71 79L100 53" stroke="#538547" stroke-width="4"/>
+ <path d="M59 89Q49 6 87 24M56 76Q42 42 30 57M60 54Q75 28 83 50" stroke-width="5"/>
+ <use xlink:href="#bell" transform="translate(87 28) rotate(23) scale(1.28)"/>
+ <use xlink:href="#bell" transform="translate(26 59) rotate(-25)"/>
+ <use xlink:href="#bell" transform="translate(84 53) rotate(19) scale(1.08)"/>
+ <path d="M27 79L36 111Q40 118 64 118Q89 118 92 111L101 79Z" fill="url(#red)"/>
+ <rect x="22" y="72" width="84" height="16" rx="7" fill="#ff9377"/>
+ <path d="M47 95V103M80 95V103" stroke-width="6"/>
+ <path d="M56 105Q64 113 71 105" stroke-width="4.5"/>
+ <path d="M31 79H45" stroke="#ffebbd" stroke-width="4"/>
+</g>
+
+<!-- 1. Starlight mobile -->
+<g transform="translate(128 256)" stroke="#473153" stroke-width="5">
+ <circle cx="64" cy="64" r="60" stroke="none" fill="url(#halo)"/>
+ <path d="M57 9V43" stroke-width="5"/>
+ <circle cx="57" cy="15" r="7" fill="#fff2a6"/>
+ <path d="M70 32C39 56 52 93 94 88C78 121 20 110 18 67C18 44 37 23 70 32Z" fill="url(#gold)"/>
+ <path d="M30 67Q29 49 47 43" stroke="#fffad2" stroke-width="6"/>
+ <path d="M33 74Q37 82 43 78M49 85Q55 91 59 85" stroke-width="3"/>
+ <path d="M94 8V38" stroke-width="4"/>
+ <use xlink:href="#star" transform="translate(94 53) scale(1.29)" stroke-width="4"/>
+ <use xlink:href="#twinkle" transform="translate(100 99) scale(.86)" stroke-width="3"/>
+ <use xlink:href="#twinkle" transform="translate(20 30) scale(.71)" stroke-width="3"/>
+</g>
+
+<!-- 2. Sailor teddy -->
+<g transform="translate(256 256)" stroke="#462d3d" stroke-width="5">
+ <ellipse cx="64" cy="116" rx="50" ry="8" fill="#583543" opacity=".18" stroke="none"/>
+ <ellipse cx="64" cy="88" rx="35" ry="29" fill="url(#fur)"/>
+ <ellipse cx="64" cy="95" rx="20" ry="18" fill="#ffe7be" stroke="none"/>
+ <ellipse cx="30" cy="82" rx="13" ry="20" transform="rotate(40 30 82)" fill="url(#fur)"/>
+ <ellipse cx="98" cy="82" rx="13" ry="20" transform="rotate(-40 98 82)" fill="url(#fur)"/>
+ <defs><g id="paw"><circle r="18" fill="url(#fur)"/><circle r="9" fill="#ffeabe" stroke="none"/></g></defs>
+ <use xlink:href="#paw" x="31" y="102"/>
+ <use xlink:href="#paw" x="97" y="102"/>
+ <circle cx="27" cy="27" r="18" fill="#eeae71"/><circle cx="101" cy="27" r="18" fill="#eeae71"/>
+ <g stroke="none" fill="#df7765"><circle cx="27" cy="28" r="10"/><circle cx="101" cy="28" r="10"/></g>
+ <path d="M36 64L65 92L91 64" fill="#5486d8"/>
+ <ellipse cx="64" cy="46" rx="45" ry="35" fill="url(#fur)"/>
+ <ellipse cx="64" cy="59" rx="22" ry="15" fill="#fff0cd" stroke="none"/>
+ <g fill="#392537" stroke="none">
+  <circle cx="44" cy="43" r="5.4"/><circle cx="84" cy="43" r="5.4"/>
+  <path d="M57 52Q57 47 64 48Q72 47 71 52Q65 63 57 52Z"/>
+ </g>
+ <g fill="#fffdf8" stroke="none"><circle cx="42.5" cy="41" r="1.65"/><circle cx="82.5" cy="41" r="1.65"/></g>
+ <path d="M64 55V60Q59 68 54 61M64 60Q68 68 73 61" stroke-width="3.4"/>
+ <path d="M32 55H39M89 55H96" stroke="#e87868" stroke-width="7"/>
+ <use xlink:href="#star" transform="translate(64 87) scale(.62)" stroke-width="5"/>
+</g>
+
+<!-- 3. Little harbor aquarium -->
+<g transform="translate(384 256)" stroke="#3f3350" stroke-width="5">
+ <ellipse cx="64" cy="116" rx="45" ry="8" fill="#583543" opacity=".18" stroke="none"/>
+ <path d="M31 23Q-14 70 37 108H91Q141 70 97 23Z" fill="#e9fcfe"/>
+ <path d="M24 40Q43 29 67 40Q84 48 105 39Q127 76 89 104H39Q2 78 24 40Z" fill="url(#water)" stroke="#439ac6" stroke-width="2.5"/>
+ <path d="M36 94Q20 68 37 68Q46 70 44 82Q51 76 55 81Q60 89 50 97M81 96Q81 77 90 81Q101 58 104 78Q102 89 94 95" fill="#71c080" stroke-width="3"/>
+ <path d="M29 89Q67 81 100 92L88 106H40Z" fill="#fbd180" stroke-width="3"/>
+ <rect x="22" y="11" width="84" height="17" rx="8" fill="#9bdaef"/>
+ <rect x="29" y="103" width="70" height="13" rx="6" fill="#5070c2"/>
+ <path d="M35 18H64M74 18H86M30 45Q24 51 25 64" stroke="white" stroke-width="5"/>
+ <path d="M74 60L93 51L90 63L93 75L76 69Q54 86 40 67Q43 45 68 52Z" fill="#ff864a" stroke-width="4"/>
+ <circle cx="53" cy="62" r="4" fill="#33283a" stroke="none"/>
+ <path d="M64 57Q60 64 63 70" stroke="#ffe199"/>
+ <circle cx="43" cy="46" r="3.6" fill="#fff" stroke="none"/>
+</g>
+</svg>

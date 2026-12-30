@@ -6,6 +6,39 @@ namespace Phoebe
     internal sealed partial class PhoebeRig
     {
         PastimeKit pastime;
+        int snackPose=-1;
+        internal int SnackPose
+        {
+            get=>snackPose;
+            set
+            {
+                if(snackPose==value)return;
+                snackPose=value;
+                pastime?.DressSnack(this);
+            }
+        }
+
+        internal Sprite SnackIcon(int type)
+        {
+            EnsureSnacks();
+            return sheet[type==0?"berryCake":"honeyMilk"].sprite;
+        }
+
+        void EnsureSnacks()
+        {
+            if(sheet.ContainsKey("berryCake"))return;
+            var atlas=Resources.Load<Texture2D>("MarketFood");
+            void Add(string key,Rect rect,int dx=0)
+            {
+                var sprite=Sprite.Create(atlas,rect,Vector2.one*.5f,1,0,SpriteMeshType.FullRect);
+                sprite.name=key;
+                sheet.Add(key,(sprite,new Vector2(435+dx,750)));
+            }
+            Add("berryCake",new Rect(8,10,204,204));
+            Add("berryBite",new Rect(228,10,204,204));
+            // Centre the drink, excluding the handle, between the palms.
+            Add("honeyMilk",new Rect(440,18,296,188),28);
+        }
 
         sealed class PastimeKit
         {
@@ -29,6 +62,23 @@ namespace Phoebe
                 flowers=rig.Part(item,"blossom",435,750,14);
                 shineL=rig.Part(root,"star",320,513,20);
                 shineR=rig.Part(root,"star",320,513,20);
+                if(rig.SnackPose>=0)DressSnack(rig);
+            }
+
+            internal void DressSnack(PhoebeRig rig)
+            {
+                if(rig.SnackPose>=0)rig.EnsureSnacks();
+                void Replace(Bone part,string key)
+                {
+                    var art=rig.sheet[key];
+                    var ink=part.t.Find("Ink").GetComponent<SpriteRenderer>();
+                    var offset=art.center-part.origin;
+                    ink.sprite=art.sprite;
+                    ink.transform.localPosition=new Vector3(offset.x,-offset.y,0);
+                }
+                Replace(cup,rig.SnackPose==1?"honeyMilk":"teaCup");
+                Replace(cookie,rig.SnackPose==0?"berryCake":"cookie");
+                Replace(bitten,rig.SnackPose==0?"berryBite":"bitten");
             }
 
             internal Vector2 Grip(float x,float y)

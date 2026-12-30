@@ -9,7 +9,8 @@ namespace Phoebe
                         Invite, Nuzzle, Sulk, Peek, Kiss, Shy, Dizzy, Stretch, Tease, Read, Dance, Sneeze,
                         GuardHat, Rub, Cheek, HighFive, Tumble, Pounce, Catch, Yawn,
                         Tea, Cookie, Butterfly, Hug, Gift, Hide, Blanket, Doubt, Tears, Proud, Giggle,
-                        HeroDive, HeroLand }
+                        HeroDive, HeroLand, Volley, HeartHands, EdgeGrip, Ride, ReachUp, Snag, SwirlSit, WatchCircle,
+                        Pray, Fish }
 
     // Art coordinates on the 880 x 1090 design sheet, feet at y=1080.
     internal sealed partial class PhoebeRig : IDisposable
@@ -84,12 +85,14 @@ namespace Phoebe
             l=Part(front,"boot",378,900,2);
             r=Part(front,"boot",378,900,2,134);
             coat=Part(front,"Torso",435,850);
+            // The trailing end hangs over the hair, behind even a tucked arm (5).
+            Part(coat,"rearSash",365,640,4);
             handL=Part(coat,"sleeve",338,690,6);
             handR=Part(coat,"sleeve",338,690,6,217,0,true);
             Part(coat,"coat",441,740,7);
             face=Part(coat,"Head",426,642);
-            hat=Part(face,"hat",440,188,3);
-            locks=Part(face,"locks",430,399,4);
+            hat=Part(face,"hat",440,188,2);
+            locks=Part(face,"locks",430,399,3);
             Part(face,"face",430,430,8);
             eyeL=Part(face,"eyes",311,514,9);
             eyeR=Part(face,"eyes",311,514,9,233,6,true);
@@ -108,6 +111,7 @@ namespace Phoebe
 
             leftSide=new SideView(this,false);
             rightSide=new SideView(this,true);
+            SetupHairClip();
             leftArm=new Arm(this,false);rightArm=new Arm(this,true);
             props=new Props(this);
 
@@ -119,6 +123,8 @@ namespace Phoebe
             backHat=Part(back,"backHat",435,230,6);
             gripL=Part(back,"sleeve",339,679,3);
             gripR=Part(back,"sleeve",339,679,3,206,0,true);
+            // Load the turn art before playback so the first hop doesn't stall.
+            SetupTurn();
         }
 
         // One accent with a soft attack and release, measured in seconds.
@@ -132,7 +138,7 @@ namespace Phoebe
             if(blinkTimer<-.14f) blinkTimer=UnityEngine.Random.Range(1.65f,4.8f);
             float blink=1f-Sin(PI*Clamp01(-blinkTimer/.14f))*.97f;
             bool walk=act==Act.Walk, climb=act==Act.Climb, flying=act==Act.Drop||act==Act.Jump||act==Act.Vault;
-            bool side=walk||climb||act==Act.Vault, rear=act==Act.Look;
+            bool side=walk||climb||act==Act.Vault||act==Act.EdgeGrip, rear=act==Act.Look;
             bool wave=act==Act.Wave, pet=act==Act.Love, lifted=act==Act.Lift, sleepy=act==Act.Doze;
             bool sitting=act==Act.Sit, sulk=act==Act.Sulk;
             bool flip=dir>0;
@@ -140,11 +146,18 @@ namespace Phoebe
             if(act!=previousAct)
             {
                 leftArm.Lower();rightArm.Lower();
+                if(previousAct==Act.Spin)EndTurn();
                 if(TouchPose(previousAct))ResetTouch();
                 if(previousAct>=Act.Tumble&&previousAct<=Act.Yawn)ResetMischief();
                 if(previousAct>=Act.Tea&&previousAct<=Act.Gift)ResetPastime();
                 if(previousAct>=Act.Hide&&previousAct<=Act.Giggle)ResetExtra();
                 if(HeroPose(previousAct)&&!HeroPose(act))ResetHero();
+                if(previousAct==Act.HeartHands)heldHeart?.Show(false);
+                if(previousAct==Act.Pray||previousAct==Act.Fish)work.root.Show(false);
+                if(previousAct==Act.SwirlSit)
+                {
+                    props.spiralL.Show(false);props.spiralR.Show(false);props.worry.Show(false);
+                }
                 gestureRight=flip;
             }
             if(act==Act.Cheek||act==Act.HighFive)gestureRight=flip;
@@ -179,10 +192,14 @@ namespace Phoebe
             float cross=mood==Mood.Grumpy?rest:0;
             float nod=mood==Mood.Sleepy?rest*(.44f+.56f*Pulse(Repeat(age,4.8f),2.3f,1.55f)):0;
             bool grumpy=act==Act.Pout||sulk||cross>.45f;
-            if(act==Act.Spin)
+            bool spinning=act==Act.Spin;
+            float yaw=spinning?TurnAngle(progress):0;
+            if(spinning)
             {
-                int view=FloorToInt(progress*8)%4;
-                side=view==1||view==3;rear=view==2;flip=view==3;
+                float facing=Abs(yaw);
+                rear=facing>=114;
+                side=facing>TurnProfileYaw&&!rear;
+                flip=yaw<0;
             }
             front.Show(!side&&!rear);back.Show(rear);
             leftSide.root.Show(side&&!flip);rightSide.root.Show(side&&flip);
@@ -200,17 +217,22 @@ namespace Phoebe
             if(sleepy||sitting)press+=.05f;
             press+=.065f*impact+.025f*Abs(rub)+.02f*ask+.032f*nod+.021f*playful*Abs(Sin(age*9));
             float stretch=flying?.045f*beat:lifted?.032f:0;
-            float lean=lifted?-gaze.x*12+Sin(age*6)*3:act==Act.Pout?Sin(age*19)*1.8f:
-                       act==Act.Spin?Sin(progress*4*PI)*5:0;
+            float lean=lifted?-gaze.x*12+Sin(age*6)*3:act==Act.Pout?Sin(age*19)*1.8f:0;
             lean+=1.3f*(stampR-stampL)+rub*.85f;
-            body.localPosition=new Vector3(0,-114+(pet||act==Act.Spin?Abs(Sin(PI*progress*2))*beat*10:0),0);
+            body.localPosition=new Vector3(0,-114+(pet?Abs(Sin(PI*progress*2))*beat*10:0),0);
             body.localScale=new Vector3(K*(1+press*.65f-stretch*.45f),K*(1-press+stretch),K);
             body.localRotation=Quaternion.Euler(0,0,lean);
 
+            if(spinning)
+            {
+                DrawTurn(progress,yaw,drift,breath,blink);
+                return;
+            }
             if(side)
             {
                 var view=flip?rightSide:leftSide;
-                view.Draw(this,act,stepCycle,blink,drift,breath);
+                if(act==Act.EdgeGrip)view.Grip(age,progress,blink);
+                else view.Draw(this,act,stepCycle,blink,drift,breath);
                 return;
             }
             if(rear)
@@ -236,7 +258,7 @@ namespace Phoebe
             }
             bool amazed=lifted||flying||act==Act.WindUp;
             bool winkNow=(wave&&age>.32f&&age<1.07f)||playful>.89f;
-            bool joy=pet||act==Act.Spin||nuzzle>.1f||(fond>.8f&&drift>.93f);
+            bool joy=pet||nuzzle>.1f||(fond>.8f&&drift>.93f);
             bool shut=sleepy||nod>.83f;
             float kick=sitting?Sin(time*6)*22:lifted?Sin(age*16)*25:flying?22:0;
             float tap=playful*Sin(age*10);
@@ -277,15 +299,45 @@ namespace Phoebe
             mouth.Show(!smallO&&!smiling&&!grumpy);
             grin.Show(smiling);grin.Pose(0,0,0,1,.78f+.22f*Sin(age*14));
             open.Show(smallO);pout.Show(grumpy);
-            if(TouchPose(act))DrawTouch(act,age,progress,hold,blink,drift,breath);
+            if(act>=Act.HeartHands&&act<=Act.WatchCircle)DrawReaction(act,age,progress,dir,blink,drift);
+            else if(act==Act.Volley)DrawVolley(progress,dir,blink,drift,breath);
+            else if(TouchPose(act))DrawTouch(act,age,progress,hold,blink,drift,breath);
             else if(act>=Act.Tumble&&act<=Act.Yawn)DrawMischief(act,age,progress,hold,blink,drift,breath);
             else if(act>=Act.Tea&&act<=Act.Gift)DrawPastime(act,age,progress,hold,blink,drift,breath);
             else if(act>=Act.Hide&&act<=Act.Giggle)DrawExtra(act,age,progress,hold,blink,drift,breath);
+            else if(act==Act.Pray||act==Act.Fish)DrawWork(act,age,progress,blink);
+        }
+        // The star and the catching mitt share one path in desktop pixels relative to the feet.
+        internal static Vector2 VolleyPoint(float progress,int dir)
+        {
+            float dip=SmoothStep(0,1,(progress-.4f)/.15f);
+            float toss=Clamp01((progress-.55f)/.17f);
+            toss*=toss;
+            return new Vector2(dir*(72-8*dip+10*toss),-115+16*dip-27*toss);
+        }
+        void DrawVolley(float p,int dir,float blink,float drift,float breath)
+        {
+            float reach=SmoothStep(0,1,Min(p/.39f,(1-p)/.28f));
+            float dip=Pulse(p,.55f,.15f),flick=Pulse(p,.76f,.16f);
+            coat.Pose(.9f*breath-dir*(2.2f*reach+1.8f*dip-1.6f*flick),dir*12*reach,5*breath+35*dip-28*flick);
+            face.Pose(drift*1.5f+dir*(4*reach+2*flick),0,9*dip-11*flick);
+            hat.Pose(drift+dir*(3*dip-4*flick),0,6*breath-24*Pulse(p,.81f,.16f));
+            (dir>0?leftArm:rightArm).Lower();
+            (dir>0?handL:handR).Pose(-dir*(22*reach+17*flick));
+            // Convert after the torso rocks so the glove stays under the star even during the wind-up.
+            var star=VolleyPoint(p,dir);
+            var palm=CoatPoint(front,440+(star.x-dir*7)/K,1080+(star.y+22)/K);
+            var elbow=new Vector2(446+dir*246,666+65*dip-24*flick);
+            (dir>0?rightArm:leftArm).Reach(palm,elbow,reach,true,true,.98f,behindFace:true);
+            brows.Pose(0,0,9*dip-16*flick);
+            starL.Show(reach>.8f&&blink>.6f);starR.Show(reach>.8f&&blink>.6f);
+            blush.Show(reach>.3f);
+            grin.Show(flick>.25f);mouth.Show(flick<=.25f);
         }
         static bool TouchPose(Act a)=>a==Act.Lift||a>=Act.GuardHat&&a<=Act.HighFive;
         internal void Speak(float opening)
         {
-            if(opening<0||!front.t.gameObject.activeSelf||HeroPose(previousAct))return;
+            if(opening<0||!front.t.gameObject.activeSelf||HeroPose(previousAct)||previousAct==Act.SwirlSit)return;
             // Leave custom mouth artwork (kisses, tongue, snacks, yawn) intact.
             if(previousAct==Act.Tea||previousAct==Act.Cookie||previousAct==Act.Blanket||
                 previousAct==Act.Doze||previousAct==Act.Doubt||previousAct==Act.Yawn||

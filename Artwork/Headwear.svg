@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1536" height="512" viewBox="0 0 3072 1024" fill="none" stroke="#210e11" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+<!-- Rows are outfits. Columns face forward, left, and away. Each design uses
+     the same sheet as Phoebe, centred at (440,176) to preserve the brim grips.
+     From the project directory, render with Node and sharp at native size:
+     require('sharp')('Artwork/Headwear.svg').png().toFile('Assets/Resources/Headwear.png') -->
+<defs>
+  <linearGradient id="gold" x2=".12" y2="1">
+    <stop stop-color="#fff4b5"/><stop offset=".56" stop-color="#ffd370"/><stop offset="1" stop-color="#de8845"/>
+  </linearGradient>
+  <linearGradient id="blue" x2=".15" y2="1">
+    <stop stop-color="#5387de"/><stop offset="1" stop-color="#304292"/>
+  </linearGradient>
+  <linearGradient id="violet" x2="0" y2="1">
+    <stop stop-color="#925dc0"/><stop offset="1" stop-color="#49338e"/>
+  </linearGradient>
+  <g id="star">
+    <path d="M0-32L10-10L31 0L10 10L0 32L-10 10L-31 0L-10-10Z" fill="url(#gold)" stroke-width="9"/>
+  </g>
+
+  <!-- Seafarer's peaked cap, with a gold fouled anchor and swallowtail ties. -->
+  <g id="anchor">
+    <circle cy="-40" r="16"/>
+    <path d="M0-24V49M-28-9H28M-51 13Q-40 46 0 49Q41 48 51 13M-57 31L-51 13L-33 21M57 31L51 13L33 21"/>
+  </g>
+  <g id="badge">
+    <circle r="87" fill="url(#gold)" stroke-width="14"/>
+    <circle r="66" fill="#2e448a" stroke-width="8"/>
+    <use xlink:href="#anchor" stroke="#ffe692" stroke-width="14"/>
+  </g>
+  <g id="ties">
+    <path d="M-25 0Q-32 71-101 142L-54 138L-29 175Q29 110 16-5Z" fill="url(#blue)"/>
+    <path d="M24-10Q43 61 119 93L79 109L76 153Q6 111-12 12Z" fill="url(#blue)"/>
+    <path d="M-54 103L-32 117M57 101L74 78" stroke="#c5e8ff" stroke-width="9"/>
+  </g>
+  <g id="sailor">
+    <path d="M123 222C5 137 173-17 415-5C641-20 892 92 757 225L695 253L165 237Z" fill="#fffefa"/>
+    <path d="M141 172Q434 35 728 177L750 220Q411 120 110 212Z" fill="#cde2ff" stroke="none"/>
+    <path d="M120 176Q430 12 756 178L772 295L95 279Z" fill="url(#blue)"/>
+    <path d="M161 194Q410 75 713 197" stroke="#a1d2ff" stroke-width="10"/>
+    <path d="M50 246Q400 21 815 241C864 277 814 344 744 321Q413 237 121 308C66 325 11 278 50 246Z" fill="#283262"/>
+    <path d="M72 266Q416 62 795 263" stroke="#ffd981" stroke-width="15"/>
+    <circle cx="144" cy="226" r="24" fill="url(#gold)" stroke-width="10"/>
+    <circle cx="728" cy="230" r="24" fill="url(#gold)" stroke-width="10"/>
+    <use xlink:href="#badge" transform="translate(433 62)"/>
+  </g>
+  <g id="sailor-side">
+    <use xlink:href="#ties" transform="translate(608 203) rotate(-26) scale(.86)"/>
+    <path d="M157 168C43 70 215-21 419 22C586 47 769 181 631 255L552 269Z" fill="#fffefa"/>
+    <path d="M165 101C292 82 558 178 674 217L604 318Q335 257 148 160Z" fill="url(#blue)"/>
+    <path d="M212 121Q404 137 635 227" stroke="#a1d2ff" stroke-width="10"/>
+    <path d="M170 143Q44 132 38 171Q39 213 151 218L371 221Q300 175 170 143Z" fill="#283262"/>
+    <path d="M144 159Q210 164 318 207" stroke="#ffd981" stroke-width="14"/>
+    <circle cx="366" cy="204" r="27" fill="url(#gold)" stroke-width="11"/>
+    <use xlink:href="#badge" transform="translate(186 76) rotate(8) scale(.69 .94)"/>
+  </g>
+  <g id="sailor-back">
+    <path d="M138 254C-4 155 149-1 419 3C694-19 911 142 727 249L612 284L179 256Z" fill="#fffefa"/>
+    <path d="M128 207Q438 338 738 204L720 305Q426 456 152 304Z" fill="url(#blue)"/>
+    <path d="M174 253Q447 372 693 253" stroke="#a1d2ff" stroke-width="10"/>
+    <use xlink:href="#ties" transform="translate(438 267) scale(.8)"/>
+    <circle cx="438" cy="275" r="41" fill="url(#gold)" stroke-width="13"/>
+  </g>
+
+  <!-- A mitre with a violet enamel cross, gold piping, and a sapphire centre. -->
+  <g id="cross">
+    <path d="M-22-63H22L18-23L54-28V14L17 9L21 63H-21L-17 9L-54 14V-28L-18-23Z" fill="url(#gold)" stroke-width="11"/>
+    <path d="M0-28L20-7L0 17L-20-7Z" fill="#52bafa" stroke="#33347d" stroke-width="8"/>
+  </g>
+  <g id="mitre">
+    <path d="M117 270L166 82Q254-3 436-58Q615-9 708 82L758 287Z" fill="url(#gold)"/>
+    <path d="M159 238L198 103Q309 17 436-21Q576 23 677 106L715 251Z" fill="#fffbef" stroke-width="10"/>
+    <path d="M313 175L319 42Q377 3 436-21Q496 3 550 41L560 178Z" fill="url(#violet)" stroke-width="11"/>
+    <use xlink:href="#cross" transform="translate(436 64)"/>
+    <path d="M83 186Q414 37 788 189L806 324Q442 218 68 313Z" fill="url(#gold)"/>
+    <path d="M83 218Q414 72 791 221L799 291Q422 171 71 282Z" fill="url(#violet)" stroke-width="10"/>
+    <use xlink:href="#star" transform="translate(119 241)"/>
+    <use xlink:href="#star" transform="translate(728 233) scale(1.17)"/>
+  </g>
+  <g id="mitre-side">
+    <path d="M129 149L185 8Q274-49 385-37Q556 11 668 165L664 306Z" fill="url(#gold)"/>
+    <path d="M166 145L213 32Q302-6 362-3Q515 26 633 177L632 269Z" fill="#fffbef" stroke-width="11"/>
+    <path d="M147 137L191 26L283 4L256 183Z" fill="url(#violet)" stroke-width="11"/>
+    <use xlink:href="#cross" transform="translate(219 70) rotate(15) scale(.63 .8)"/>
+    <path d="M111 78Q378 85 714 213L697 349Q384 258 87 192Z" fill="url(#gold)"/>
+    <path d="M105 108Q400 125 709 246L703 317Q402 227 94 162Z" fill="url(#violet)" stroke-width="10"/>
+    <use xlink:href="#star" transform="translate(469 207) rotate(14) scale(1.23)"/>
+  </g>
+  <g id="mitre-back">
+    <path d="M139 284L172 84Q320-23 445-57Q616-5 710 85L726 298Z" fill="url(#gold)"/>
+    <path d="M173 255L207 106Q334 11 445-22Q574 24 676 106L693 258Z" fill="#fffbef" stroke-width="11"/>
+    <path d="M395-3L445-22L491-5L477 286H403Z" fill="url(#violet)" stroke-width="12"/>
+    <path d="M99 156Q431 309 773 163L785 303Q437 478 90 302Z" fill="url(#gold)"/>
+    <path d="M96 189Q413 343 775 195L780 270Q439 445 93 271Z" fill="url(#violet)" stroke-width="11"/>
+    <use xlink:href="#star" transform="translate(440 309) scale(1.15)"/>
+  </g>
+</defs>
+<g transform="translate(72 80)">
+  <use xlink:href="#sailor"/>
+  <use xlink:href="#sailor-side" x="1024"/>
+  <use xlink:href="#sailor-back" x="2048"/>
+</g>
+<g transform="translate(72 592)">
+  <use xlink:href="#mitre"/>
+  <use xlink:href="#mitre-side" x="1024"/>
+  <use xlink:href="#mitre-back" x="2048"/>
+</g>
+</svg>

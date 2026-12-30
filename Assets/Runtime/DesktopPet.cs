@@ -11,6 +11,14 @@ namespace Phoebe
         [SerializeField] Camera portrait;
         const string ScalePref = "Phoebe.Zoom";
         const string BondPref="Phoebe.Bond", VisitsPref="Phoebe.Visits";
+        const string ReactionsPref="Phoebe.DesktopReactions";
+        const string LifePref="Phoebe.Journal";
+        const string BubblesPref="Phoebe.Bubbles",AutoPref="Phoebe.Automatic";
+        bool showBubbles=true;
+        PetCottage cottage;
+        PetSounds sounds;
+        float saveIn=30;
+        PetJournal journal;
         int scale, size;
         float Zoom => size/320f;
         bool desktop;
@@ -23,6 +31,7 @@ namespace Phoebe
         PetBubble bubble;
         PetMotor motor;
         PetVoice voice;
+        StarView stars;
         TouchZone touched;
         int touchDirection;
         bool rubbing;
@@ -72,8 +81,16 @@ namespace Phoebe
                 }
                 savedBond=desktop?PlayerPrefs.GetInt(BondPref,0):0;
                 voice=new PetVoice(gameObject,desktop);
-                motor=new PetMotor(new DesktopSurfaces(desktop),Zoom,particles.Burst,bubble.Say,savedBond,
+                sounds=new PetSounds(gameObject,desktop);
+                showBubbles=!desktop||PlayerPrefs.GetInt(BubblesPref,1)!=0;
+                motor=new PetMotor(new DesktopSurfaces(desktop),Zoom,particles.Burst,
+                    (text,time)=>{if(showBubbles)bubble.Say(text,time);},savedBond,
                     !desktop||PlayerPrefs.GetInt(VisitsPref,1)!=0);
+                if(desktop)motor.Life.Restore(PlayerPrefs.GetString(LifePref,""));
+                if(desktop&&PlayerPrefs.GetInt(ReactionsPref,1)==0)motor.Command(PetMotor.ReactionsCommand);
+                if(desktop&&PlayerPrefs.GetInt(AutoPref,1)==0)motor.Command(1);
+                cottage=new PetCottage(desktop,transform,window);
+                stars=new StarView(desktop,transform);
                 UpdateOrigin();
             }
             catch(Exception ex){Fail(ex);}
@@ -85,6 +102,9 @@ namespace Phoebe
             enabled=false;
             if(desktop)
             {
+                journal?.Dispose();journal=null;
+                cottage?.Dispose();cottage=null;
+                stars?.Dispose();
                 window?.Dispose();window=null;
                 Application.Quit(1);
             }
@@ -142,11 +162,13 @@ namespace Phoebe
         void RunFrame()
         {
             Vector2 mouse;bool left,right,over;
+            IntPtr underMouse=IntPtr.Zero;
             if(desktop)
             {
                 if(!GetPhysicalCursorPos(out var p))return;
                 mouse=new Vector2(p.x,p.y);
-                over=WindowFromPoint(p)==window.Handle;
+                underMouse=WindowFromPoint(p);
+                over=underMouse==window.Handle;
                 // Track button transitions so dragging a different window past the pet
                 // never picks her up. Only a press on an opaque pixel starts a gesture.
                 left=(GetAsyncKeyState(1)&0x8000)!=0;
@@ -159,7 +181,10 @@ namespace Phoebe
                 var world=portrait.ScreenToWorldPoint(Input.mousePosition);
                 mouse=new Vector2(world.x,-world.y);
                 left=Input.GetMouseButton(0);right=Input.GetMouseButton(1);
-                over=(mouse-(motor.Feet-Vector2.up*105)).sqrMagnitude<10000;
+                over=(mouse-(motor.Feet-Vector2.up*(105*Zoom))).sqrMagnitude<10000*Zoom*Zoom;
+                if(Input.GetKeyDown(KeyCode.L)&&!pressed)ToggleJournal();
+                if(Input.GetKeyDown(KeyCode.B)&&!pressed)motor.Command(PetMotor.StarCommand);
+                if(Input.GetKeyDown(KeyCode.G)&&!pressed)motor.Command(PetMotor.ReactionsCommand);
                 if(Input.GetKeyDown(KeyCode.C))motor.Command(3);
                 if(Input.GetKeyDown(KeyCode.Space))motor.Command(2);
                 if(Input.GetKeyDown(KeyCode.S))motor.Command(4);
@@ -171,7 +196,10 @@ namespace Phoebe
                 if(Input.GetKeyDown(KeyCode.RightArrow))motor.Command(29);
                 for(int i=0;i<8;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i)))motor.Command(20+i);
             }
-            motor.Observe(mouse,over,left||right);
+            bool onPage=journal!=null&&journal.Over(mouse,underMouse);
+            if(onPage)over=false;
+            if(!pressed&&!menuHeld)journal?.Pointer(mouse,onPage,!wasLeft&&left,wasLeft&&!left);
+            motor.Observe(mouse,over,left||right||onPage);
             if(!wasLeft&&left&&over&&!menuHeld)
             {
                 pressed=true;downAt=mouse;offset=motor.Feet-mouse;pressTime=Time.unscaledTime;
@@ -202,37 +230,40 @@ namespace Phoebe
                     if(!rubbing)motor.Pat(Time.unscaledTime-pressTime>=.65f,touched,touchDirection);
                 }
                 rubbing=false;
-                if(desktop&&motor.Mind.Bond!=savedBond)
-                {
-                    savedBond=motor.Mind.Bond;
-                    PlayerPrefs.SetInt(BondPref,savedBond);
-                    PlayerPrefs.Save();
-                }
             }
             if(right&&!wasRight&&over&&!pressed)menuHeld=true;
             if(menuHeld&&!right)
             {
                 menuHeld=false;
                 int cmd=desktop?window.Popup((int)mouse.x,(int)mouse.y,motor.Paused,scale,
-                    motor.Mind.Status,motor.Mind.AllowsVisits,voice):3;
+                    motor.Mind.Status,motor.Mind.AllowsVisits,voice,motor.Playing,motor.ReactionsEnabled,motor):3;
                 if(cmd==7){Application.Quit();return;}
-                if(cmd>=8&&cmd<=10)ApplySize(75+25*(cmd-8));
+                if(cmd==PetJournal.ToggleCommand)ToggleJournal();
+                else if(cmd==PetJournal.MarketCommand)ToggleJournal(1);
+                else if(cmd==PetJournal.SettingsCommand)ToggleJournal(4);
+                else if(cmd>=8&&cmd<=10)SetSetting(0,cmd-8);
                 else if(cmd>=60)voice.Menu(cmd);
+                else if(cmd==1)SetSetting(3,1-GetSetting(3));
+                else if(cmd==12)SetSetting(4,1-GetSetting(4));
+                else if(cmd==PetMotor.ReactionsCommand)SetSetting(5,1-GetSetting(5));
                 else if(cmd>0)motor.Command(cmd);
-                if(desktop&&cmd==12)
-                {
-                    PlayerPrefs.SetInt(VisitsPref,motor.Mind.AllowsVisits?1:0);
-                    PlayerPrefs.Save();
-                }
+                journal?.Invalidate();
             }
             wasLeft=left;wasRight=right;
             float dt=Mathf.Min(.06f,Time.unscaledDeltaTime);
-            if(!pressed&&!menuHeld)motor.Tick(dt);
+            // Economy follows elapsed player time even during drags or a slow render.
+            if(!pressed&&!menuHeld)motor.Tick(dt,Time.unscaledDeltaTime);
+            else motor.TickLife(Time.unscaledDeltaTime);
+            if(desktop&&(motor.Life.Dirty||motor.Mind.Bond!=savedBond||(saveIn-=dt)<=0))SaveLife();
             if(rubbing)motor.ContinueRub(dt);
             voice.Tick(motor.Action,motor.Age,motor.Quiet);
+            sounds.Tick(motor);
             UpdateOrigin();
-            var gaze=(mouse-motor.Feet+Vector2.up*(121*Zoom))/(120*Zoom);
+            var gaze=((motor.StarVisible?motor.Star:mouse)-motor.Feet+Vector2.up*(121*Zoom))/(120*Zoom);
             gaze.x=Mathf.Clamp(gaze.x,-1,1);gaze.y=Mathf.Clamp(gaze.y,-1,1);
+            rig.Headwear=motor.Life.Hat;
+            rig.Clip=motor.Life.Clip;
+            rig.SnackPose=motor.SnackPose;
             rig.Draw(motor.Action,motor.Age,motor.Progress,motor.Facing,motor.SpeedY,gaze,dt,motor.Expression,motor.StepCycle);
             rig.Speak(voice.Opening);
             particles.Tick(dt);
@@ -250,12 +281,74 @@ namespace Phoebe
                 }
                 finally {RenderTexture.active=old;}
                 window.PassClicks(motor.Chasing);
-                window.Present(buffer,size,x0,y0);
+                window.Present(buffer,size,size,x0,y0);
             }
-            else actor.position=new Vector3(motor.Feet.x,-motor.Feet.y+114,0);
+            else actor.position=new Vector3(motor.Feet.x,-motor.Feet.y+114*Zoom,0);
+            stars.Draw(motor,dt);
+            cottage.Draw(motor);
+            journal?.Draw();
+        }
+        void ToggleJournal(int tab=-1)
+        {
+            if(journal==null)journal=new PetJournal(transform,motor,rig,desktop,this,sounds);
+            if(tab<0)journal.Toggle();else journal.Open(tab);
+        }
+        internal int GetSetting(int row)
+        {
+            switch(row)
+            {
+                case 0:return (scale-75)/25;
+                case 1:return voice.Level;
+                case 2:return sounds.Level;
+                case 3:return motor.Paused?0:1;
+                case 4:return motor.Mind.AllowsVisits?1:0;
+                case 5:return motor.ReactionsEnabled?1:0;
+                case 6:return showBubbles?1:0;
+                case 7:return motor.Life.AutoSnack?1:0;
+                default:throw new ArgumentOutOfRangeException(nameof(row));
+            }
+        }
+        internal void SetSetting(int row,int value)
+        {
+            if(GetSetting(row)==value)return;
+            string pref=null;
+            switch(row)
+            {
+                case 0:
+                    if(desktop)ApplySize(75+25*value);
+                    else
+                    {
+                        scale=75+25*value;size=320*scale/100;
+                        motor.Resize(Zoom);
+                        actor.localScale=Vector3.one*Zoom;
+                    }
+                    break;
+                case 1:voice.Menu(60+value);break;
+                case 2:sounds.Set(value);break;
+                case 3:motor.Command(1);pref=AutoPref;break;
+                case 4:motor.Command(12);pref=VisitsPref;break;
+                case 5:motor.Command(PetMotor.ReactionsCommand);pref=ReactionsPref;break;
+                case 6:showBubbles=value==1;if(!showBubbles)bubble.Hide();pref=BubblesPref;break;
+                case 7:motor.Life.AutoSnack=value==1;break;
+            }
+            if(desktop&&pref!=null){PlayerPrefs.SetInt(pref,GetSetting(row));PlayerPrefs.Save();}
+            journal?.Invalidate();
+        }
+        void SaveLife()
+        {
+            saveIn=30;
+            savedBond=motor.Mind.Bond;
+            PlayerPrefs.SetInt(BondPref,savedBond);
+            PlayerPrefs.SetString(LifePref,motor.Life.Serialize());
+            PlayerPrefs.Save();
+            motor.Life.Saved();
         }
         void OnDestroy()
         {
+            if(desktop&&motor!=null)SaveLife();
+            journal?.Dispose();
+            cottage?.Dispose();
+            stars?.Dispose();
             window?.Dispose();window=null;
             bubble?.Dispose();particles?.Dispose();rig?.Dispose();
             FreeTextures();

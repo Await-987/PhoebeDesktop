@@ -69,19 +69,21 @@ namespace Phoebe
             // Bend at the waist and neck, leaving the shoes tied to the floor.
             // Compensate the large head for torso foreshortening and tuck the
             // long hair under the brim before its tips touch the ground.
-            float press=.09f*crouch+.074f*hit+.028f*Abs(squeeze)+.045f*droop
-                +.02f*laugh*Abs(Sin(t*16))-.025f*stand;
+            // Sink into the boots to cushion a pounce. Scaling the torso also
+            // flattens its child sprites, including the face and both mitts.
+            float press=.045f*droop+(tumble?.074f*hit+.02f*laugh*Abs(Sin(t*16))-.025f*stand:0);
             body.localPosition=new Vector3(sign*(5*leap+6*down+3*trip),-114+9*leap,0);
             body.localScale=new Vector3(K*(1+.3f*press),K*(1-press),K);
             float lean=sign*(trip*4+leap*3+dive*2+down*1.1f)+squeeze*1.6f;
-            float drop=128*down+97*seat-11*stand+5*breath*(1-down);
+            float drop=128*down+97*seat-11*stand+5*breath*(1-down)
+                +44*crouch+(caught?24*hit+7*Abs(squeeze):0);
             coat.Pose(-lean+.8f*breath*(1-down),sign*(trip*17+down*25+leap*15),drop,
-                1,1-.23f*down-.105f*seat);
+                1,miss?1:1-.23f*down-.105f*seat);
             float tilt=sign*(trip*4-2*leap-2*dive+5*(down-chin)+laugh*4)
                 +drift*1.3f+5*squeeze-6*droop+4*gape;
-            float bow=61*down+127*chin+15*hit+10*seat+21*droop-19*gape+12*hug;
-            face.Pose(tilt,sign*13*down-11*squeeze,bow,1,1+.16f*down+.06f*seat);
-            float fold=.255f*chin+.105f*down+.087f*seat;
+            float bow=miss?9*down+19*chin+6*hit:61*down+127*chin+15*hit+10*seat+21*droop-19*gape+12*hug;
+            face.Pose(tilt,sign*13*down-11*squeeze,bow,1,miss?1:1+.16f*down+.06f*seat);
+            float fold=miss?.05f*chin:.255f*chin+.105f*down+.087f*seat;
             locks.Pose((1-down)*drift*1.3f,0,-268*fold,1,1-fold);
             hat.Pose(drift*1.5f-.27f*tilt+sign*hit*4,0,12*hit-14*stand-6*breath-8*leap);
 

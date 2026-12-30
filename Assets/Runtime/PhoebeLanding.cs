@@ -6,7 +6,7 @@ namespace Phoebe
     internal sealed partial class PhoebeRig
     {
         static bool HeroPose(Act a)=>a==Act.HeroDive||a==Act.HeroLand;
-        const float SupportOffset=85f;
+        const float SupportOffset=104f;
         const float FistScale=1.12f;
         // The knuckle outline in piece-grasp ends 46.56 units below the glove pivot.
         const float PlantedY=1080-46.56f*FistScale;
@@ -46,19 +46,25 @@ namespace Phoebe
             float liftHead=dive?0:Pulse(t,.59f,.17f);
             float stand=dive?0:Pulse(t,1.51f,.165f);
             float proud=dive?0:EaseBetween(t,.88f,1.05f)*(1-EaseBetween(t,1.30f,1.74f));
-            float held=dive?1-ready:0;
-            float strain=.087f*impact-.024f*stand-(dive?.028f*Sin(PI*p):0);
-            body.localScale=new Vector3(K*(1+.4f*strain),K*(1-strain),K);
+            // Carry through the last suspended pose, including a sideways drag.
+            float held=1-ready;
+            float sway=carrySway*held;
+            float strain=.087f*impact-.024f*stand-(dive?.028f*Sin(PI*p)*ready:0);
+            body.localRotation=Quaternion.Euler(0,0,carryLean*held);
+            body.localScale=new Vector3(K*(1+.4f*strain-.0144f*held),K*(1-strain+.032f*held),K);
             float lean=sign*(3*ready*brace+3*crouch);
-            coat.Pose(lean+breath*.8f*(1-brace),-sign*22*crouch,
+            coat.Pose(lean+breath*(.8f+.1f*held)*(1-brace)-1.4f*sway,-sign*22*crouch,
                 92*crouch-8*stand+5*breath*(1-brace));
-            face.Pose(-.46f*lean+drift*1.2f+sign*(5*bow-7*proud),
-                -sign*(38*crouch+15*bow),34*held+44*crouch+76*bow-17*liftHead);
-            float fold=.17f*bow+.06f*crouch;
-            locks.Pose(drift*1.2f-lean*.37f,0,-203*fold,1,1-fold);
+            // Counter the coat's roll so the chin stays over the collar between
+            // the two shoulders. The coat already supplies most of the dip.
+            float nod=drift*(1.2f+.2f*held);
+            face.Pose(-.65f*lean+nod+2.5f*sway+sign*(2*bow-4.5f*proud),
+                14*brace+sign*(12*brace+20*crouch),36*held+22*crouch+32*bow-8*liftHead);
+            float fold=.10f*bow+.03f*crouch;
+            locks.Pose(nod-lean*.37f-2*sway,0,-203*fold,1,1-fold);
             float hatBob=dive?0:Pulse(t,.18f,.12f)-.57f*Pulse(t,.32f,.105f);
-            hat.Pose(drift*1.35f+sign*(4*hatBob-3*liftHead),0,
-                62*held+41*bow+27*hatBob-21*liftHead+breath*5-trail*.47f);
+            hat.Pose(drift*1.35f+sign*(4*hatBob-3*liftHead)-2.3f*sway,-5*sway,
+                65*held+41*bow+27*hatBob-21*liftHead+breath*(5+held)-trail*.47f*ready);
 
             // Keep the three points of support stationary as the head and hat rebound.
             bool folded=dive?p>.72f:t<1.36f;
@@ -79,21 +85,29 @@ namespace Phoebe
                 float angle=(rear?27:14)*spread;
                 float cos=Cos(angle*Deg2Rad),sin=Sin(angle*Deg2Rad);
                 float sole=172-Max(174*cos,Max(170*cos+31*sin,162*cos+45*sin));
-                shoe.Pose(side*angle,side*(rear?54:34)*spread,sole-(dive?37*spread:0));
+                shoe.Pose(Lerp(side*angle,carryFeet-side,held),side*(rear?54:34)*spread,
+                    Lerp(sole-(dive?37*spread:0),-8-15*Max(0,-side*carrySway),held));
             }
             StandBoot(l,-1);
             StandBoot(r,1);
 
-            // Rotate both hands out from the brim. The fist then plants under
-            // the chin, while the free arm sweeps back for balance.
+            // Leave the brim in front of the cheeks, then plant one fist
+            // under its own shoulder while the free arm sweeps back.
             float reach=dive?1:1-EaseBetween(t,1.04f,1.58f);
             void Swing(Arm arm,float side,bool plant)
             {
                 float a=Lerp(124,plant?23:88,sweep)*Deg2Rad;
                 float b=Lerp(163,plant?4:110,sweep)*Deg2Rad;
-                var shoulder=new Vector2(446+side*122,696);
+                var shoulder=arm.Shoulder;
                 var elbow=shoulder+new Vector2(side*Sin(a),Cos(a))*Lerp(178,130,sweep);
                 var palm=elbow+new Vector2(side*Sin(b),Cos(b))*Lerp(158,135,sweep);
+                if(dive&&p<.28f)
+                {
+                    HatGrip(side>0,out var grip,out var bend);
+                    float letGo=EaseBetween(p,0,.28f);
+                    elbow=Vector2.Lerp(bend,elbow,letGo);
+                    palm=Vector2.Lerp(grip,palm,letGo);
+                }
                 if(plant)
                 {
                     // The coat tips during impact. Build a vertical load line in
@@ -101,19 +115,22 @@ namespace Phoebe
                     float x=440+side*SupportOffset;
                     float contact=dive?EaseBetween(p,.59f,.97f):1-EaseBetween(t,1.12f,1.48f);
                     float release=dive?0:EaseBetween(t,.98f,1.28f);
-                    var joint=CoatPoint(front,x,748+40*crouch);
+                    var joint=CoatPoint(front,x,680+44*crouch);
                     var fist=CoatPoint(front,x,PlantedY-55*release);
                     var middle=Vector2.Lerp(joint,fist,.48f);
-                    // Lift vertically before swinging back to her side.
+                    // As the sleeve crosses the coat, tuck its round cap under
+                    // the cheek. Lift vertically before swinging back to her side.
+                    Vector2? seam=null;
+                    if(contact>.3f)seam=Vector2.Lerp(shoulder+Vector2.down*46,joint,contact);
                     arm.Reach(Vector2.Lerp(palm,fist,contact),Vector2.Lerp(elbow,middle,contact),
                         dive?1:1-EaseBetween(t,1.12f,1.58f),true,
-                        size:Lerp(1,FistScale,contact),seam:Vector2.Lerp(shoulder,joint,contact));
+                        size:Lerp(1,FistScale,contact),seam:seam,behindFace:sweep>.32f);
                     return;
                 }
-                var pole=CoatPoint(front,440+side*222,754);
-                var goal=CoatPoint(front,440+side*352,679-21*liftHead);
+                var pole=CoatPoint(front,440+side*222,786);
+                var goal=CoatPoint(front,440+side*352,710-21*liftHead);
                 arm.Reach(Vector2.Lerp(palm,goal,brace),Vector2.Lerp(elbow,pole,brace),reach,true,
-                    size:1+.015f*brace);
+                    size:1+.015f*brace,behindFace:sweep>.6f);
             }
             Swing(leftArm,-1,sign>0);
             Swing(rightArm,1,sign<0);

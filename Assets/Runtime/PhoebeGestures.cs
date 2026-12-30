@@ -158,14 +158,15 @@ namespace Phoebe
             // Put the book into the upturned palms edge first. The cover and
             // grips share one transform from the first visible frame to the last.
             props.book.Show(opened>.01f);
-            props.book.Pose(-breath*1.4f*opened,0,Lerp(58,10+breath*5,opened),
+            float tilt=-breath*1.4f*opened;
+            props.book.Pose(tilt,0,Lerp(58,10+breath*5,opened),
                 Lerp(.67f,.88f,opened),.11f+.80f*opened);
             float turn=SmoothStep(0,1,((age<3.7f?age-1.5f:age-4.25f)/.94f));
             float arc=Sin(PI*turn),width=Cos(PI*turn);
             props.page.Show(Abs(width)>.075f&&opened>.98f);
             props.page.Pose(0,0,-11*arc,width,1+.16f*arc);
-            leftArm.SupportBook(CoatPoint(props.book,230,813),lift,opened);
-            rightArm.SupportBook(CoatPoint(props.book,640,813-19*arc),lift,opened);
+            leftArm.SupportBook(CoatPoint(props.book,230,813),lift,tilt);
+            rightArm.SupportBook(CoatPoint(props.book,640,813-19*arc),lift,tilt);
         }
     }
 }

@@ -6,10 +6,11 @@ namespace Phoebe
     {
         // The two profile views are drawn in their final screen orientation.
         // Only symmetrical garment and foot parts reuse a reflected sprite.
-        sealed class SideView
+        sealed partial class SideView
         {
-            internal readonly Bone root;
-            readonly Bone nearBoot,farBoot,torso,eye,lid,brim,ribbon,sleeve,farHand;
+            internal readonly Bone root,torso,brim;
+            internal readonly Bone profile;
+            readonly Bone nearBoot,farBoot,eye,lid,ribbon,sleeve,farHand;
             readonly float sign;
             internal SideView(PhoebeRig rig,bool right)
             {
@@ -22,14 +23,16 @@ namespace Phoebe
                 farHand=rig.Part(torso,"grip",350,699,2,right?201:-21,0,right);
                 if(right)
                 {
-                    rig.Part(torso,"rightFace",460,435,6);
+                    // The rear end disappears between the sleeve and the long hair.
+                    rig.Part(torso,"rearSash",365,640,5,187);
+                    profile=rig.Part(torso,"rightFace",460,435,6);
                     brim=rig.Part(torso,"rightHat",470,172,9);
                     ribbon=rig.Part(torso,"rightSash",564,682,8);
                     sleeve=rig.Part(torso,"rightSleeve",515,705,10);
                 }
                 else
                 {
-                    rig.Part(torso,"sideFace",420,435,6);
+                    profile=rig.Part(torso,"sideFace",420,435,6);
                     brim=rig.Part(torso,"sideHat",410,172,9);
                     ribbon=rig.Part(torso,"sash",282,682,8);
                     sleeve=rig.Part(torso,"sideArm",367,705,10);
@@ -49,6 +52,39 @@ namespace Phoebe
                 float correction=174*(1-Cos(angle))-Abs(Sin(angle))*51;
                 shoe.Pose(sign*angle*Rad2Deg,0,correction-lift);
             }
+            // Turn toward the edge. Both hands use the profile artwork at its
+            // original scale. The far arm passes behind the head and torso.
+            internal void Grip(float age,float progress,float blink)
+            {
+                float reach=SmoothStep(0,1,progress);
+                float swing=Sin(age*7)*reach,bob=9*swing;
+                float lean=-sign*62*reach;
+                torso.Pose(0,lean,bob);
+                brim.Pose(-sign*3*swing,0,-12*swing);
+                ribbon.Pose(sign*(8+10*swing));
+                sleeve.Pose(-sign*77*reach,lean-sign*12*reach,27*reach-bob);
+                farHand.Pose(-sign*115*reach,-sign*40*reach,-6*reach-bob);
+                nearBoot.Pose(sign*(21*reach+17*swing),lean,bob-26*Max(0,swing));
+                farBoot.Pose(-sign*(13*reach+17*swing),lean,bob+26*Min(0,swing));
+                bool squeeze=blink<.4f||swing>.78f;
+                eye.Show(!squeeze);
+                eye.Pose(0,-sign*5,-5);
+                lid.Show(squeeze);
+            }
+#if UNITY_EDITOR
+            internal void VerifyGrip()
+            {
+                // Mitt centres on the two separate profile sheets, measured from
+                // each sleeve pivot. The body can bob while the hands stay put.
+                var near=root.t.InverseTransformPoint(sleeve.t.TransformPoint(sign>0?0:-13,-205,0));
+                var far=root.t.InverseTransformPoint(farHand.t.TransformPoint(0,-210,0));
+                float gap(float x)=>PetMotor.EdgeMargin+sign*x*K;
+                float dy=(far.y-near.y)*K;
+                if(!sleeve.t.gameObject.activeInHierarchy||!farHand.t.gameObject.activeInHierarchy||
+                   gap(near.x)<5||gap(near.x)>11||gap(far.x)<5||gap(far.x)>11||dy<20||dy>45)
+                    throw new System.Exception($"Lost edge grip: gaps {gap(near.x)}, {gap(far.x)}, separation {dy}");
+            }
+#endif
             internal void Draw(PhoebeRig rig,Act act,float cycle,float blink,float drift,float breath)
             {
                 bool walking=act==Act.Walk, climbing=act==Act.Climb, vault=act==Act.Vault;

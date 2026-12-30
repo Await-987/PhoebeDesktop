@@ -12,6 +12,7 @@ namespace Phoebe
     // temperament. All its clocks run on simulation seconds, including the tap streak.
     internal sealed class PetMind
     {
+        internal PetLife Life { get; } = new PetLife();
         static readonly string[] MoodNames={"悠闲","好奇","想玩","黏人","闹别扭","犯困"};
         internal int Bond { get; private set; }
         internal float Energy { get; private set; }=.84f;
@@ -92,6 +93,7 @@ namespace Phoebe
             misses=0;
             if(bondLock<=0)
             {
+                Life.Cheer(special?6:3);
                 Bond=Min(100,Bond+(special?3:1));
                 bondLock=7;
             }
@@ -125,6 +127,7 @@ namespace Phoebe
             }
             if(!gentle&&(wake||taps>=4))
             {
+                Life.Cheer(-5);
                 taps=0;temper=wake?5f:7f;
                 affection=play=0;
                 Postpone(50);

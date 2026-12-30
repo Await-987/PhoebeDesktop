@@ -93,6 +93,73 @@ namespace Phoebe
             require(ready==1&&impact==0,"shake takes priority");
             Debug.Log("PET HERO LANDING TESTS PASSED");
         }
+        static void VerifyStarGame()
+        {
+            var pointer=new Vector2(320,530);
+            PetMotor pet=null;
+            void require(bool ok,string message)
+            {
+                if(!ok)throw new System.Exception($"Star rally ({pet.Zoom}x, {pet.Action}, {pet.Streak}): "+message);
+            }
+            foreach(float zoom in new[]{.75f,1f,1.25f})
+            foreach(float dt in new[]{1f/45,.06f})
+            {
+                pet=new PetMotor(new DesktopSurfaces(false),zoom,_=>{});
+                pet.Command(1);
+                pet.Observe(pointer,false,false);
+                pet.Command(PetMotor.StarCommand);
+                bool won=false,ran=false,jumped=false,ledge=false,wall=false,ceiling=false;
+                int hits=0;
+                for(float t=0;t<65&&pet.Playing;t+=dt)
+                {
+                    // Keep the board below the two simulated windows. One
+                    // pointer sample per frame even at the maximum frame step.
+                    if(pet.FlyingStar)pointer.x=pet.Star.x;
+                    pet.Observe(pointer,false,false);
+                    pet.Tick(dt);
+                    require(pet.Streak==hits||pet.Streak==hits+1,"double hit or lost streak");
+                    hits=pet.Streak;
+                    if(pet.SparkAge==0)
+                    {
+                        var p=pet.SparkPoint;
+                        ledge|=Mathf.Abs(p.y+pet.StarRadius-420)<.1f||Mathf.Abs(p.y+pet.StarRadius-240)<.1f;
+                        wall|=p.x<pet.StarRadius+10||p.x>pet.Bounds.xMax-pet.StarRadius-10;
+                        ceiling|=p.y<pet.StarRadius+12;
+                    }
+                    ran|=pet.Action==Act.Walk;
+                    jumped|=pet.Action==Act.Volley&&pet.Feet.y<600;
+                    won|=pet.Celebrating;
+                }
+                require(!pet.Playing&&won&&hits==10&&pet.Misses==0,"ten successful returns");
+                require(ran&&jumped&&pet.Mind.Bond==3&&pet.Paused,"partner and reward");
+                require(ledge&&wall&&ceiling,$"bounce ledge={ledge} wall={wall} ceiling={ceiling}");
+                pointer.x=320;
+            }
+            pet.Command(PetMotor.StarCommand);
+            bool guarded=false,tears=false;
+            pet.Observe(Vector2.zero,false,false);
+            for(int i=0;i<1800&&pet.Playing;i++)
+            {
+                pet.Tick(.02f);
+                guarded|=pet.Action==Act.GuardHat;
+                tears|=pet.Action==Act.Tears;
+            }
+            require(!pet.Playing&&guarded&&tears&&pet.Misses==3&&pet.Mind.Bond==3,"three missed catches");
+            pet.Command(35);
+            pet.Command(PetMotor.StarCommand);
+            for(int i=0;i<100;i++)pet.Tick(.02f);
+            require(pet.Playing&&!pet.Visiting&&!pet.Chasing,"cancel chase");
+            pet.Command(PetMotor.StarCommand);
+            require(!pet.Playing&&!pet.StarVisible&&pet.Paused,"manual stop");
+            pet.Command(PetMotor.StarCommand);
+            pet.Drag(new Vector2(450,320));
+            require(!pet.Playing&&pet.Held,"drag interrupts play");
+            pet.Drop();
+            pet.Command(PetMotor.StarCommand);
+            pet.Resize(1);
+            require(!pet.Playing,"resize interrupts play");
+            Debug.Log("PET STAR RALLY TESTS PASSED");
+        }
         static void Verify()
         {
             var test=new PetMotor(new DesktopSurfaces(false),1,_=>{});
@@ -249,6 +316,9 @@ namespace Phoebe
             test.Command(34);test.Drag(new Vector2(303,387));test.Drop();
             wait(Act.Idle,2);require(test.Action==Act.Idle,"interrupted run");
             VerifyHeroLanding();
+            VerifyStarGame();
+            PointerTraceProof.Verify();
+            PetLifeProof.Verify();
             Debug.Log("PET TOUCH, PURSUIT AND DAILY ACTIONS PASSED");
             Debug.Log("PET PROFILES AND GESTURES PASSED");
             Debug.Log("PET MOOD AND VISIT TESTS PASSED");

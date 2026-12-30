@@ -6,6 +6,14 @@ namespace Phoebe
     internal sealed partial class PhoebeRig
     {
         float? liftedAt;
+        float carrySway, carryLean, carryFeet;
+
+        void HatGrip(bool right, out Vector2 hand, out Vector2 elbow)
+        {
+            hand = right ? CoatPoint(hat,747,321)+new Vector2(-6,31) :
+                           CoatPoint(hat,121,306)+new Vector2(6,31);
+            elbow = right ? new Vector2(706,hand.y+158) : new Vector2(183,hand.y+160);
+        }
 
         void ResetTouch()
         {
@@ -43,10 +51,12 @@ namespace Phoebe
                 {
                     // Swing both boots together. A little lag at the ankles
                     // keeps the motion going even when the cursor is stationary.
-                    float swingFeet = Sin(age * 5.5f - .72f) * (11 + 4 * Sin(age * 1.9f));
-                    body.localRotation = Quaternion.Euler(0, 0, -lookX * .32f + sway * 2.8f);
-                    l.Pose(swingFeet + 1, 0, -8 - 15 * Max(0, sway));
-                    r.Pose(swingFeet - 1, 0, -8 - 15 * Max(0, -sway));
+                    carryFeet = Sin(age * 5.5f - .72f) * (11 + 4 * Sin(age * 1.9f));
+                    carrySway = sway;
+                    carryLean = -lookX * .32f + sway * 2.8f;
+                    body.localRotation = Quaternion.Euler(0, 0, carryLean);
+                    l.Pose(carryFeet + 1, 0, -8 - 15 * Max(0, sway));
+                    r.Pose(carryFeet - 1, 0, -8 - 15 * Max(0, -sway));
                 }
                 coat.Pose(breath * .9f - sway * 1.4f, 0, breath * 5 + 8 * tug);
                 face.Pose(1.4f * drift + 2.5f * sway, 0, 36 * reach + 9 * tug);
@@ -54,10 +64,10 @@ namespace Phoebe
                 locks.Pose(1.4f * drift - 2 * sway);
                 // Bring the brim to her fingertips. The elbows track outside
                 // the cheeks, leaving the shoulders connected below the chin.
-                var left=CoatPoint(hat,121,306)+new Vector2(6,31);
-                var right=CoatPoint(hat,747,321)+new Vector2(-6,31);
-                leftArm.Reach(left,new Vector2(164,left.y+165),reach,true);
-                rightArm.Reach(right,new Vector2(723,right.y+161),reach,true);
+                HatGrip(false,out var left,out var elbowL);
+                HatGrip(true,out var right,out var elbowR);
+                leftArm.Reach(left,elbowL,reach,true);
+                rightArm.Reach(right,elbowR,reach,true);
                 squeeze = tug > .68f;
                 startled = !squeeze && (carry || age < .52f);
                 smile = guard && age > 1.08f && progress < .88f;

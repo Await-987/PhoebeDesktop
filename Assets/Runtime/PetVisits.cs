@@ -7,12 +7,12 @@ namespace Phoebe
 {
     internal sealed partial class PetMotor
     {
-        enum Visit { None, Walking, Rising, Waiting, Responding, Aiming }
+        enum Visit { None, Walking, Rising, Waiting, Responding, Aiming, Teased }
         bool hunting;
         Vector2 aim;
-        internal bool Chasing => hunting && Visiting;
+        internal bool Chasing => hunting && Visiting||Action==Act.Snag||Action==Act.ReachUp;
         internal bool Quiet => Away || !Mind.AllowsVisits;
-        internal bool CanRub => Grounded && !Visiting && !Mind.Grumpy && Action!=Act.Doze && Action!=Act.Blanket;
+        internal bool CanRub => !Playing && Grounded && !Visiting && !Mind.Grumpy && Action!=Act.Doze && Action!=Act.Blanket;
         internal void ContinueRub(float dt)
         {
             if(Action==Act.Rub){Age+=dt;if(Age>1.23f)Age-=.91f;}
@@ -25,13 +25,14 @@ namespace Phoebe
         readonly Action<string,float> say;
         internal PetMind Mind { get; }
         internal bool Visiting => visit!=Visit.None;
-        bool Floating => visit==Visit.Waiting||visit==Visit.Responding||visit==Visit.Aiming;
-        bool Away => observed&&still>=80;
+        bool Aiming => visit==Visit.Aiming||visit==Visit.Teased;
+        bool Floating => visit==Visit.Waiting||visit==Visit.Responding||Aiming;
+        internal bool Away => observed&&still>=80;
         bool PointerInView => observed&&Bounds.Contains(Vector2Int.FloorToInt(pointer));
         internal Mood Expression => Action==Act.Doze?Mood.Sleepy:Mind.Feeling;
 
-        // Only the latest local position is needed. No click history, keyboard,
-        // window text or screenshots are consumed by the behaviour model.
+        // Only a short, nearby stroke is used for gestures. No click history,
+        // keyboard, window text or screenshots are consumed by the behaviour model.
         internal void Observe(Vector2 point,bool onCharacter,bool mouseBusy)
         {
             if(!observed||(point-lastPosition).sqrMagnitude>36*Zoom*Zoom)
@@ -49,7 +50,7 @@ namespace Phoebe
             observed=true;
             overBody=onCharacter;
             usingMouse=mouseBusy;
-            if(mouseBusy)settle=.85f;
+            if(mouseBusy){settle=.85f;trace.Reset();}
         }
         void Line(string text,float seconds=2.65f)
         {
@@ -195,6 +196,7 @@ namespace Phoebe
         }
         internal void Pat(bool gentle=false,TouchZone zone=TouchZone.Body,int direction=1)
         {
+            if(Playing){EndGame();return;}
             if(!Grounded&&!Floating)
             {
                 emit("love");
@@ -208,7 +210,10 @@ namespace Phoebe
             Mind.Tick(dt,Action,Paused);
             still+=dt;settle-=dt;peekLock-=dt;afterReturn-=dt;speechLock-=dt;
             callDelay-=dt;
-            if(Visiting||Held)return;
+            // Let the last deliberate sweep finish, then lock on once.
+            if(visit==Visit.Teased&&Age<.2f&&!usingMouse&&PointerInView&&
+                (pointer-Feet).sqrMagnitude<330*330*Zoom*Zoom)aim=pointer;
+            if(Visiting||Held||Life.Working&&!requested)return;
             bool free=Grounded&&!approaching&&commandOnLanding==0;
             if(requested&&callDelay<=0&&free)
             {
@@ -216,7 +221,8 @@ namespace Phoebe
                 VisitUser();
                 return;
             }
-            if(Paused||requested||!free||usingMouse||settle>0||!PointerInView)return;
+            if(WatchPointer(dt,free))return;
+            if(Paused||JournalOpen||requested||!free||usingMouse||settle>0||!PointerInView)return;
             bool idle=Action==Act.Idle||Action==Act.Sit||Action==Act.Look||Action==Act.Peek;
             if(returned&&(idle||Action==Act.Doze||Action==Act.Blanket)&&!Mind.Grumpy)
             {

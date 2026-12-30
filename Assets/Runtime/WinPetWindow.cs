@@ -23,29 +23,40 @@ namespace Phoebe
 
         readonly uint thread;
         readonly IntPtr player;
-        readonly bool background;
+        readonly bool background, overlay, stamp;
         bool restorePlayer,passThrough;
         IntPtr dc, bitmap, stockBitmap, bits;
         int[] bgra;
+        int dibWidth;
+        Color32[] cachedArt;
 
         internal IntPtr Handle { get; private set; }
 
-        internal WinPetWindow()
+        // Small decorative windows share the same compositor. They never
+        // touch the Unity player HWND, take focus, or intercept mouse input.
+        internal WinPetWindow(bool overlay=false,bool interactive=false)
         {
             if (Application.platform != RuntimePlatform.WindowsPlayer)
                 throw new PlatformNotSupportedException("WinPetWindow requires a standalone Windows player.");
 
             thread = GetCurrentThreadId();
-            player = FindPlayer();
+            this.overlay=overlay;
+            stamp=overlay&&!interactive;
+            if(!overlay)player = FindPlayer();
             background = Application.runInBackground;
             try
             {
-                Application.runInBackground = true;
-                HidePlayer();
+                if(!overlay)
+                {
+                    Application.runInBackground = true;
+                    HidePlayer();
+                }
                 using (PixelCoordinates.Enter())
                 {
                     // SS_NOTIFY makes STATIC return HTCLIENT at opaque pixels during normal play.
-                    Handle = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
+                    uint style=WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST;
+                    if(stamp)style|=0x20; // WS_EX_TRANSPARENT
+                    Handle = CreateWindowExW(style,
                         "STATIC", "", WS_POPUP | SS_NOTIFY, 0, 0, 1, 1,
                         IntPtr.Zero, IntPtr.Zero, GetModuleHandleW(null), IntPtr.Zero);
                     if (Handle == IntPtr.Zero) throw Error("CreateWindowExW");
@@ -99,29 +110,47 @@ namespace Phoebe
             passThrough=value;
         }
 
-        internal void Present(Color32[] pixels, int size, int left, int top)
+        internal void Hide()
+        {
+            CheckAccess();
+            if(IsWindowVisible(Handle))
+                SetWindowPos(Handle,IntPtr.Zero,0,0,0,0,KeepBounds|SWP_NOZORDER|SWP_HIDEWINDOW);
+        }
+
+        internal void Present(Color32[] pixels, int width, int height, int left, int top, byte opacity=255)
         {
             CheckAccess();
             if (pixels == null) throw new ArgumentNullException(nameof(pixels));
-            if (size <= 0 || (long)size * size != pixels.Length)
-                throw new ArgumentException("Expected size × size pixels.", nameof(pixels));
+            if (width <= 0 || height <= 0 || (long)width * height != pixels.Length)
+                throw new ArgumentException("Expected width × height pixels.", nameof(pixels));
 
-            HidePlayer(); // Unity may show its own HWND again on startup or a display change.
+            if(!overlay)HidePlayer(); // Unity may show its HWND again on a display change.
             using (PixelCoordinates.Enter())
             {
-                if (bgra == null || bgra.Length != pixels.Length) Resize(size);
+                if (bgra == null || bgra.Length != pixels.Length || dibWidth != width) Resize(width,height);
                 // Positive DIB height and Unity readback both start on the bottom row.
-                // The input is already premultiplied. Little-endian ARGB ints are BGRA bytes.
-                for (int i = 0; i < pixels.Length; ++i)
+                // Only immutable overlay stamps need premultiplication. Reuse
+                // their DIBs while moving so cost is independent of screen size.
+                if (!stamp || pixels!=cachedArt)
                 {
-                    Color32 p = pixels[i];
-                    bgra[i] = p.a == 0 ? 0 : p.b | (p.g << 8) | (p.r << 16) | (p.a << 24);
+                    for (int i = 0; i < pixels.Length; ++i)
+                    {
+                        Color32 p = pixels[i];
+                        if(stamp&&p.a<255)
+                        {
+                            p.r=(byte)((p.r*p.a+127)/255);
+                            p.g=(byte)((p.g*p.a+127)/255);
+                            p.b=(byte)((p.b*p.a+127)/255);
+                        }
+                        bgra[i] = p.a == 0 ? 0 : p.b | (p.g << 8) | (p.r << 16) | (p.a << 24);
+                    }
+                    Marshal.Copy(bgra, 0, bits, bgra.Length);
+                    if(stamp)cachedArt=pixels;
                 }
-                Marshal.Copy(bgra, 0, bits, bgra.Length);
                 var dst = new Point { x = left, y = top };
                 var src = new Point();
-                var extent = new Size { cx = size, cy = size };
-                var blend = new Blend { sourceConstantAlpha = 255, alphaFormat = 1 }; // AC_SRC_OVER, AC_SRC_ALPHA
+                var extent = new Size { cx = width, cy = height };
+                var blend = new Blend { sourceConstantAlpha = opacity, alphaFormat = 1 }; // AC_SRC_OVER, AC_SRC_ALPHA
                 if (!UpdateLayeredWindow(Handle, IntPtr.Zero, ref dst, ref extent, dc, ref src, 0, ref blend, ULW_ALPHA))
                     throw Error("UpdateLayeredWindow");
                 // Delay the first show until there are real pixels to display.
@@ -131,13 +160,13 @@ namespace Phoebe
             }
         }
 
-        void Resize(int size)
+        void Resize(int width,int height)
         {
-            var buffer = new int[checked(size * size)];
+            var buffer = new int[checked(width * height)];
             var header = new BitmapHeader
             {
                 size = (uint)Marshal.SizeOf(typeof(BitmapHeader)),
-                width = size, height = size, planes = 1, bitCount = 32 // BI_RGB
+                width = width, height = height, planes = 1, bitCount = 32 // BI_RGB
             };
             IntPtr next = CreateDIBSection(dc, ref header, 0, out IntPtr data, IntPtr.Zero, 0);
             if (next == IntPtr.Zero) throw Error("CreateDIBSection");
@@ -152,10 +181,12 @@ namespace Phoebe
             bitmap = next;
             bits = data;
             bgra = buffer;
+            dibWidth=width;
+            cachedArt=null;
             if (previous != stockBitmap && !DeleteObject(previous)) throw Error("Release previous DIB");
         }
 
-        internal int Popup(int x, int y, bool paused, int scale, string status, bool visits,PetVoice voice)
+        internal int Popup(int x, int y, bool paused, int scale, string status, bool visits,PetVoice voice,bool playing,bool reactions,PetMotor pet)
         {
             CheckAccess();
             using (PixelCoordinates.Enter())
@@ -165,7 +196,15 @@ namespace Phoebe
                 try
                 {
                     if(!AppendMenuW(menu,1,new UIntPtr(13u),"菲比  ·  "+status))throw Error("AppendMenuW");
+                    var life=pet.Life;
+                    string shift=life.Working?$"  ·  {life.Current.Name}中  +{life.Earned} 金币":"";
+                    Add(menu,PetJournal.ToggleCommand,$"菲比手账  ·  Lv.{life.Level} {life.Rank}"+shift,pet.JournalOpen);
+                    Add(menu,PetJournal.MarketCommand,$"海风集市  ·  {life.Coins} 金币");
+                    Add(menu,PetJournal.SettingsCommand,"桌宠设置");
+                    Add(menu,0,null);
                     Add(menu, 11, "来找我玩");
+                    Add(menu, PetMotor.StarCommand, playing?"结束鼠标弹弹球":"鼠标弹弹球");
+                    Add(menu, PetMotor.ReactionsCommand, "桌面小互动",reactions);
                     Add(menu, 12, "允许主动来找我",visits);
                     Add(menu, 1, paused ? "恢复自动活动" : "暂停自动活动");
                     Add(menu, 0, null);
@@ -286,7 +325,7 @@ namespace Phoebe
             if (restorePlayer && GetWindowThreadProcessId(player, out uint owner) != 0 && owner == GetCurrentProcessId())
                 SetWindowPos(player, IntPtr.Zero, 0, 0, 0, 0,
                     KeepBounds | SWP_NOZORDER | SWP_ASYNCWINDOWPOS | SWP_SHOWWINDOW);
-            Application.runInBackground = background;
+            if(!overlay)Application.runInBackground = background;
         }
 
         // Keep physical coordinates even across differently scaled monitors, but leave

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="480" height="160" viewBox="0 0 480 160">
+<!-- Each design is centred on the pin, with the original blue clasp fully
+     behind it. Tools/TurnAngles.cjs also renders the curved views. -->
+<defs>
+  <linearGradient id="pin-satin" x2=".12" y2="1">
+    <stop stop-color="#ffbacf"/><stop offset=".48" stop-color="#ff7ba1"/><stop offset="1" stop-color="#e8496a"/>
+  </linearGradient>
+  <linearGradient id="pin-gold" x2=".1" y2="1">
+    <stop stop-color="#fff8aa"/><stop offset=".56" stop-color="#ffd36a"/><stop offset="1" stop-color="#ff9b44"/>
+  </linearGradient>
+  <linearGradient id="pin-cream" x2=".12" y2="1">
+    <stop stop-color="#fff"/><stop offset=".7" stop-color="#fff9eb"/><stop offset="1" stop-color="#ffdcbe"/>
+  </linearGradient>
+  <linearGradient id="pin-night" x2=".4" y2="1">
+    <stop stop-color="#9297ef"/><stop offset=".68" stop-color="#504fab"/><stop offset="1" stop-color="#413275"/>
+  </linearGradient>
+  <g id="pin-bow" fill="url(#pin-satin)" stroke="#210e11" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#e04764" d="M-34-17L-32-54Q-6-68 10-54L31-34L22-2Z"/>
+    <path fill="#e04764" d="M-18 10Q-31 33-49 50L-21 52L-8 69L7 49L20 66L42 53L63 57Q43 31 29 6Z"/>
+    <path d="M-5-29Q-33-79-58-58Q-76-51-68-17Q-75 6-68 24Q-62 48-13 19L16 17Q77 56 68 3Q73-39 54-45Q36-50 11-22Z"/>
+    <path d="M-42-19L-18-9M45-10L20-4" fill="none" stroke="#a02c54" stroke-width="8"/>
+    <path d="M-53-35Q-53-45-42-40M45-29L50-27" fill="none" stroke="#fff4e9" stroke-width="8"/>
+    <path d="M-8-41Q20-38 22-8L20 9Q15 29-8 23Q-23 20-24 3L-25-12Q-24-39-8-41Z" fill="url(#pin-gold)"/>
+    <path d="M-9-16L-6-19" stroke="#fffefa" stroke-width="7"/>
+  </g>
+  <g id="pin-daisy" transform="scale(.935)" fill="url(#pin-cream)" stroke="#210e11" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-43-6C-85-64-21-95-5-50C21-92 74-56 49-17C95-7 73 55 35 42C26 88-32 82-30 40C-75 56-93-4-43-6Z"/>
+    <path d="M-5-46L-4-36M46-15L35-11M33 39L26 28M-29 37L-23 28M-41-5L-33-4" fill="none" stroke="#d9ab83" stroke-width="7"/>
+    <circle cx="1" cy="0" r="30" fill="url(#pin-gold)" stroke-width="9"/>
+    <path d="M-14-7Q-13-13-6-15" stroke="#fff" stroke-width="8" fill="none"/>
+  </g>
+  <g id="pin-moon" stroke="#210e11" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">
+    <circle r="61" fill="url(#pin-night)"/>
+    <path d="M-16-64C-91-43-83 61-4 67Q46 69 64 18Q25 44-8 19Q-43-10-16-64Z" fill="url(#pin-gold)"/>
+    <path d="M-50-25Q-43-34-40-36" fill="none" stroke="#fffde5" stroke-width="8"/>
+    <path d="M26-71L39-45L69-42L49-21L53 7L27-6L0 10L4-20L-17-40L12-44Z" fill="url(#pin-gold)" stroke-width="9"/>
+  </g>
+</defs>
+<use xlink:href="#pin-bow" x="80" y="80"/>
+<use xlink:href="#pin-daisy" x="240" y="80"/>
+<use xlink:href="#pin-moon" x="400" y="80"/>
+</svg>

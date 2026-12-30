@@ -17,7 +17,7 @@ namespace Phoebe
         internal int Facing {get;private set;}=-1;
         internal bool Paused {get;private set;}
         internal bool OnFloor => floor == IntPtr.Zero;
-        internal bool Held => Action==Act.Lift;
+        internal bool Held => Action==Act.Lift||Action==Act.EdgeGrip;
         internal float Zoom {get;private set;}
         internal RectInt Bounds => surfaces.Area;
 
@@ -35,7 +35,8 @@ namespace Phoebe
         float hoverTime;
         bool heroReady;
         Vector2 start, end;
-        float margin=>84*Zoom;
+        internal const float EdgeMargin=84;
+        float margin=>EdgeMargin*Zoom;
         float topLimit=>Bounds.yMin+209*Zoom;
         float minX=>Bounds.xMin+margin;
         float maxX=>Max(minX,Bounds.xMax-margin);
@@ -55,7 +56,8 @@ namespace Phoebe
         }
         void Begin(Act act,float span)
         {
-            stumble=napAfter=false;
+            stumble=napAfter=workPose=false;
+            SnackPose=-1;
             Action=act;Age=0;duration=Max(.001f,span);nextSleep=0;nextAccent=0;
             switch(act)
             {
@@ -83,14 +85,14 @@ namespace Phoebe
         }
         void Scan()
         {
-            surveyTime=.18f;
+            surveyTime=!OnFloor&&ReactionsEnabled&&usingMouse?.06f:.18f;
             surfaces.Refresh(CeilToInt(margin*2+1),CeilToInt(213*Zoom));
         }
         Vector2 Constrain(Vector2 p)=>new Vector2(Clamp(p.x,minX,maxX),Clamp(p.y,topLimit,Bounds.yMax));
 
         void Follow()
         {
-            if(Held||Floating)return;
+            if(Held||Floating||Action==Act.Snag)return;
             if(Action==Act.Climb||Action==Act.Vault||approaching)
             {
                 if(!wall)
@@ -120,6 +122,7 @@ namespace Phoebe
                 support=live;Feet+=delta;start+=delta;end+=delta;
                 if(Feet.x<platformLeft-2||Feet.x>platformRight+2){Fall();return;}
                 if(Action==Act.Walk)end.x=Clamp(end.x,platformLeft,platformRight);
+                RideWindow(delta);
             }
             else Feet=Constrain(new Vector2(Feet.x,Bounds.yMax));
         }
@@ -136,6 +139,8 @@ namespace Phoebe
         }
         internal void Resize(float zoom)
         {
+            ResetStroke();
+            if(Playing)EndGame();
             Zoom=zoom;Scan();Feet=Constrain(Feet);
             Fall();
         }
@@ -143,6 +148,8 @@ namespace Phoebe
         {
             if(!Held)
             {
+                ResetStroke();
+                if(Playing)EndGame();
                 commandOnLanding=0;
                 CancelVisit();ClearLine();Mind.Postpone(35);
                 intro=false;approaching=false;floor=IntPtr.Zero;Begin(Act.Lift,1);
@@ -150,6 +157,7 @@ namespace Phoebe
                 hoverAnchor=Constrain(point);hoverTime=0;heroReady=false;
             }
             Feet=Constrain(point);
+            if(GripEdge(point,dt))return;
             if((shakeWindow-=dt)<=0)shakeSign=reversals=0;
             if(Abs(Feet.x-shakeAnchor)>72*Zoom)
             {
@@ -178,12 +186,13 @@ namespace Phoebe
         internal void Drop()
         {
             if(!Held)return;
+            if(Action==Act.EdgeGrip)ClearLine();
             if(reversals>=2)commandOnLanding=22;
             Scan();Fall(hero:heroReady&&reversals<2);
             heroReady=false;
         }
         bool Dropping=>Action==Act.Drop||Action==Act.HeroDive;
-        bool Grounded=>Action!=Act.Climb&&Action!=Act.Jump&&!Dropping&&Action!=Act.Vault
+        bool Grounded=>Action!=Act.Climb&&Action!=Act.Jump&&Action!=Act.Snag&&!Dropping&&Action!=Act.Vault
                        &&Action!=Act.WindUp&&!Held&&!Floating;
         float DropTarget(bool toGround,out IntPtr target)
         {
@@ -197,6 +206,7 @@ namespace Phoebe
         }
         void Fall(bool toGround=false,bool hero=false)
         {
+            ResetStroke();
             if(commandOnLanding==42&&approaching)commandOnLanding=0;
             if(Visiting)CancelVisit();
             approaching=false;floor=goal=IntPtr.Zero;
@@ -303,8 +313,23 @@ namespace Phoebe
             }
             Leap(true);
         }
+        const int CookiePose=48,CakePose=49,MilkPose=50;
         internal void Command(int cmd)
         {
+            ResetStroke();
+            if(cmd==ReactionsCommand)
+            {
+                ReactionsEnabled=!ReactionsEnabled;
+                if(Action==Act.WatchCircle||Action==Act.ReachUp){ClearLine();Begin(Act.Idle,1);}
+                return;
+            }
+            if(cmd==StarCommand)
+            {
+                if(Playing)EndGame();
+                else if(!Held)StartGame();
+                return;
+            }
+            if(Playing)EndGame();
             if(cmd==12)
             {
                 Mind.SetVisits(!Mind.AllowsVisits);
@@ -337,7 +362,7 @@ namespace Phoebe
             if(cmd==6){Fall(true);return;}
             if(!Grounded||airborne)
             {
-                if(cmd==2||cmd==4||cmd==5||cmd>=20&&cmd<=47)commandOnLanding=cmd;
+                if(cmd==2||cmd==4||cmd==5||cmd>=20&&cmd<=MilkPose)commandOnLanding=cmd;
                 Fall();
                 return;
             }
@@ -362,7 +387,10 @@ namespace Phoebe
                 case 34:RunUp();break;
                 case 36:Begin(Act.Yawn,2.35f);break;
                 case 37:Begin(Act.Tea,4.5f);break;
-                case 38:Begin(Act.Cookie,4f);break;
+                case 38:Life.Meal(false);goto case CookiePose;
+                case CookiePose:Begin(Act.Cookie,4f);break;
+                case CakePose:Begin(Act.Cookie,4f);SnackPose=0;break;
+                case MilkPose:Begin(Act.Tea,4.5f);SnackPose=1;break;
                 case 39:Begin(Act.Butterfly,5f);break;
                 case 40:Begin(Act.Hug,4f);break;
                 case 41:OfferFlower();break;
@@ -402,7 +430,8 @@ namespace Phoebe
         int ledgeStep;
         void Think()
         {
-            if(Paused||requested){Begin(Act.Idle,2);return;}
+            if(Life.Working&&!requested){ResumeWork();return;}
+            if(Paused||JournalOpen||requested){Begin(Act.Idle,2);return;}
             if(intro){intro=false;Walk(Feet.x-155*Zoom);return;}
             if(Mind.Grumpy){Begin(Act.Sulk,3.2f);return;}
             if(OnFloor)ledgeStep=0;
@@ -441,11 +470,17 @@ namespace Phoebe
                 default:Begin(Act.Wave,2.2f);break;
             }
         }
-        internal void Tick(float dt)
+        internal void Tick(float dt,float lifeDt=-1)
         {
+            // Only movement needs a capped timestep. Slow frames still count as work.
+            TickLife(lifeDt<0?dt:lifeDt);
             surveyTime-=dt;
+            if(Playing){TickGame(dt);return;}
+            rideWindow-=dt;
+            reactionWait-=dt;
             if(surveyTime<=0){Scan();Follow();}
             SocialTick(dt);
+            if(Life.Working&&!requested&&!Visiting&&!approaching&&commandOnLanding==0&&Action==Act.Idle)ResumeWork();
             var before=Feet;Age+=dt;
             float p=Progress;
             switch(Action)
@@ -467,6 +502,7 @@ namespace Phoebe
                 case Act.Jump:case Act.Vault:
                     Feet=Vector2.Lerp(start,end,p)+Vector2.down*(arcHeight*p*(1-p));
                     break;
+                case Act.Snag:Snag(p);break;
                 case Act.Drop:case Act.HeroDive:Feet=Vector2.Lerp(start,end,p*p);break;
                 case Act.Hide:
                     if(overBody&&p>.2f&&p<.43f)Age=duration*.43f;
@@ -497,9 +533,11 @@ namespace Phoebe
             Feet=Constrain(Feet);
             SpeedY=Clamp((Feet.y-before.y)/Max(.001f,dt),-1300,1300);
             if(p<1||Held)return;
+            if(workPose&&Life.Working){ResumeWork();return;}
+            if(trace.Drawing&&CanWatch){Begin(Act.Idle,.48f);return;}
             if(visit==Visit.Walking){Rise();return;}
             if(visit==Visit.Rising){Arrive();return;}
-            if(visit==Visit.Aiming){Pounce();return;}
+            if(Aiming){Pounce();return;}
             if(Floating)
             {
                 bool missed=visit==Visit.Waiting;
@@ -512,6 +550,11 @@ namespace Phoebe
             {
                 case Act.Climb:PullUp();break;
                 case Act.WindUp:Leap(false);break;
+                case Act.ReachUp:ReachJump();break;
+                case Act.Snag:
+                    Land();
+                    Line(caughtAtApex?"够到啦！":"差一点点！",1.4f);
+                    break;
                 case Act.Jump:case Act.Vault:case Act.Drop:case Act.HeroDive:
                     if(approaching){ScaleEdge();break;}
                     Land();break;

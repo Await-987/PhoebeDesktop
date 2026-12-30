@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 132" width="768" height="132" role="img" aria-labelledby="title">
+  <title id="title">菲比桌宠 · Phoebe Desktop</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#abe1ff"/><stop offset="1" stop-color="#effaff"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="768" height="132" rx="22"/></clipPath>
+    <path id="star" d="M0-11Q1-2 8 0Q1 1 0 11Q-1 1-8 0Q-1-2 0-11" fill="#ffda65" stroke="#ce7c24" stroke-width="1.5"/>
+    <path id="gull" d="M0 1Q7-1 11 6Q14-2 23-2" stroke="#5084ad" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="768" height="132" fill="url(#sky)"/>
+    <circle cx="671" cy="52" r="28" fill="#ffe997" stroke="#fff5c7" stroke-width="6"/>
+    <path fill="#fff" d="M0 68Q6 48 31 51C36 16 86 18 93 49Q117 42 126 61Q157 51 174 75H0ZM768 52Q740 39 721 64Q690 51 681 76Q658 70 643 82H768Z"/>
+    <path fill="#85c9dd" d="M0 104Q58 83 120 94T248 108Q358 119 459 108T620 103Q685 83 768 95V132H0Z"/>
+    <path fill="#439dc6" d="M0 110Q62 96 146 112T330 122T525 117T670 109Q712 116 768 104V132H0Z"/>
+    <g fill="none" stroke="#effcff" stroke-width="3" stroke-linecap="round">
+      <path d="M19 117h22m8 0h6m41 6h32m66-3h18m352 2h23m15-8h32m58 8h38m9 0h4"/>
+    </g>
+    <g stroke="#343856" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M122 94V46" fill="none"/>
+      <path fill="#fff8de" d="M117 56v33H90Z"/><path fill="#ff8875" d="M127 64v25h19Z"/>
+      <path fill="#37558e" d="M85 94h68l-11 11H97Z"/>
+      <path fill="#ff776c" d="M122 43l20 6-20 6Z"/>
+    </g>
+    <use href="#gull" x="185" y="34"/><use href="#gull" x="578" y="52"/>
+    <use href="#gull" transform="translate(604 32) scale(.7)"/>
+    <use href="#star" x="248" y="59"/><use href="#star" x="520" y="49"/>
+    <use href="#star" transform="translate(534 69) scale(.5)"/>
+    <text text-anchor="middle" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="50" font-weight="900" letter-spacing="5" x="386" y="72" fill="#283859" stroke="#fffdf3" stroke-width="8" stroke-linejoin="round" paint-order="stroke">菲比桌宠</text>
+    <text text-anchor="middle" font-family="Verdana, sans-serif" font-size="13" font-weight="700" letter-spacing="4" x="386" y="98" fill="#235f85">PHOEBE DESKTOP</text>
+  </g>
+</svg>

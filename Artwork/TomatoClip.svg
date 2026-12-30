@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="-80 -80 160 160" fill="none" stroke="#210e11" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="fruit" x2=".16" y2="1">
+      <stop stop-color="#ff9966"/><stop offset=".48" stop-color="#ff634f"/><stop offset="1" stop-color="#da3042"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#fruit)" stroke-width="12" d="M-2-48C-86-79-98 67-16 59Q-1 58 7 60C93 75 83-77 18-52Z"/>
+  <path stroke="#fff0be" stroke-width="10" d="M-49-10Q-47-23-36-29"/>
+  <path fill="#80c658" stroke-width="9" d="M-3-52Q-30-71-50-52Q-30-51-23-42L-36-25Q-15-26-7-35Q0-23 17-20L11-37Q32-27 48-34L29-46L45-57Q24-65 9-55L14-70L-1-71Z"/>
+  <path stroke-width="12" d="M-26 1V9M26 1V9"/>
+  <path stroke-width="7" d="M-9 14Q0 29 10 14"/>
+  <path stroke-width="9" stroke="#ffb49b" d="M-44 20L-37 19M39 19L46 20"/>
+</svg>
